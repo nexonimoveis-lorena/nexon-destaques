@@ -122,8 +122,15 @@ summary{cursor:pointer;font-weight:600;color:var(--navy)}
 .pend{display:inline-block;background:#fff1e0;color:#b4540f;border:1px solid #f6cf9f;font-weight:700;font-size:12px;padding:3px 9px;border-radius:999px;white-space:nowrap}
 .aguard{display:block;font-size:11px;color:var(--mut);margin-top:3px}
 tr.row.tem-pend td:first-child{box-shadow:inset 4px 0 0 #f08a24}
-.rodape{margin:14px 4px 0;font-size:12px;color:var(--mut)}
-.rodape a{color:var(--blue);cursor:pointer;margin-left:6px}
+.usrw{position:relative;margin-left:14px}
+.usr{background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:8px;padding:7px 12px;font:inherit;font-size:13px;cursor:pointer}
+.usr:hover{background:rgba(255,255,255,.2)}
+.usrm{display:none;position:absolute;right:0;top:calc(100% + 6px);background:#fff;border-radius:10px;box-shadow:0 8px 30px rgba(0,0,0,.25);padding:6px;min-width:210px;z-index:20}
+.usrm.on{display:block}
+.usrm button{display:flex;width:100%;justify-content:space-between;gap:10px;background:none;border:0;padding:9px 12px;font:inherit;font-size:14px;color:var(--txt);border-radius:8px;cursor:pointer;text-align:left}
+.usrm button:hover{background:#eef3fa}
+.usrm button.on{font-weight:700;color:var(--blue)}
+.usrm small{display:block;color:var(--mut);font-size:11px;font-weight:400}
 .quem{position:fixed;inset:0;background:rgba(11,31,58,.55);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
 .quem div{background:#fff;border-radius:14px;padding:24px;max-width:360px;width:100%;text-align:center}
 .quem h3{margin:0 0 6px}.quem p{margin:0 0 16px;color:var(--mut);font-size:13px}
@@ -161,6 +168,7 @@ tr.row.exr td{opacity:.7}
   </div>
   <div class="sp"></div>
   <span class="sync" id="sync"></span>
+  <div class="usrw"><button class="usr" id="usr" type="button">👤 <b id="eu"></b> ▾</button><div class="usrm" id="usrm"></div></div>
 </header>
 
 <main id="main">
@@ -179,7 +187,6 @@ tr.row.exr td{opacity:.7}
     <thead><tr id="thead"></tr></thead>
     <tbody id="tbody"></tbody>
   </table></div>
-  <div class="rodape">Você é <b id="eu"></b><a id="trocar">trocar</a></div>
 </main>
 
 <div class="ov" id="ov"></div>
@@ -194,7 +201,7 @@ tr.row.exr td{opacity:.7}
 /* ===== CONFIGURAÇÃO ===== */
 const API_URL = "https://script.google.com/macros/s/AKfycbx30l6yWE_zCAQdu4PGHDJYjYLwefxu47Cihy0zYynsBoh-n16wCGSuTqLWKUQrnSia/exec";
 const SOLICITANTES = ["Pedro", "Vagner", "Marketing"];
-const PESSOAS = ["Pedro", "Vagner", "Marketing"];
+const PESSOAS = ["Pedro", "Vagner", "Marketing", "Advanced"];
 /* ======================== */
 
 // valor guardado na planilha -> nome mostrado
@@ -248,7 +255,7 @@ function linkSeguro(u) {
 }
 function sIdx(s) { return CLS[s] ?? 1; }
 function quem() { return localStorage.getItem("nexon_eu") || ""; }
-const ladoDe = n => !n ? "" : (n === "Marketing" ? "trafego" : "imobiliaria");
+const ladoDe = n => !n ? "" : (n === "Advanced" ? "trafego" : "imobiliaria");
 const meuLado = () => ladoDe(quem());
 const msgsDe = id => DB.comentarios.filter(c => c.imovel_id === id).sort((a, b) => a.criado_em < b.criado_em ? -1 : 1);
 function ultimaPendente(id) {
@@ -432,7 +439,6 @@ function abrir(id, modo) {
           <label class="f"><span>Rodando desde</span><input type="date" name="destaque_desde" value="${esc(i.destaque_desde)}"></label>
           <label class="f"><span>Valor esperado de gasto (R$)</span><input name="verba" value="${esc(i.verba)}" placeholder="orçamento, ex.: 300" inputmode="decimal"></label>
           <label class="f"><span>Encerrado em</span><input type="date" name="encerrado_em" value="${esc(i.encerrado_em)}"></label>
-          <label class="f full"><span>Observações</span><textarea name="obs" placeholder="Ex.: destacar a piscina, público de Lorena e Guará…">${esc(i.obs)}</textarea></label>
         </div>
         <div class="hint">Ao mudar o status para <b>Rodando</b>, a data de início é preenchida sozinha se estiver vazia. O mesmo vale para <b>Encerrado</b>.</div>
       </form>`;
@@ -449,7 +455,8 @@ function abrir(id, modo) {
       </div>
       <div class="hint">Não esqueça de clicar em <b>Salvar</b> depois de preencher.</div>
     </details>`;
-  $("#dBody").innerHTML = `<div id="banner"></div>` + form + `<div id="extras"></div>` + trafego + `<div id="histBox"></div>`;
+  const obsBox = novo ? "" : `<div class="sec-t">Observações</div><textarea form="frm" name="obs" rows="3" style="width:100%" placeholder="Ex.: destacar a piscina, público de Lorena e Guará…">${esc(i.obs)}</textarea><div class="hint">Clique em <b>Salvar</b> depois de editar.</div>`;
+  $("#dBody").innerHTML = `<div id="banner"></div>` + form + `<div id="extras"></div>` + obsBox + trafego + `<div id="histBox"></div>`;
   $("#dBody").scrollTop = 0;
 
   $("#dFoot").innerHTML = novo
@@ -495,7 +502,7 @@ function renderExtras() {
   if ($("#bFeito")) $("#bFeito").onclick = () => comentar("feito");
 
   el.innerHTML = `
-    <div class="sec-t">Chat com ${meuLado() === "trafego" ? "a imobiliária" : "o time de tráfego"}</div>
+    <div class="sec-t">Chat com ${meuLado() === "trafego" ? "a imobiliária" : "o Advanced (tráfego pago)"}</div>
     <div class="chat" id="cms">${cms.length ? cms.map(c => bolha(c, c.autor === eu)).join("") : '<div class="sys">Nenhuma mensagem ainda.</div>'}</div>
     <div class="chips">${Object.entries(PEDIDOS).map(([k, l]) => `<button type="button" class="chip ${chipSel === k ? "on" : ""}" data-k="${k}">${l}</button>`).join("")}</div>
     <div class="newc">
@@ -541,10 +548,22 @@ function histLinhas(h) {
 }
 
 /* ---------- conversa pendente + identificação ---------- */
+const PAPEL = { Advanced: "tráfego pago" };
+function trocarUsuario(nome) {
+  localStorage.setItem("nexon_eu", nome);
+  $("#usrm").classList.remove("on");
+  render(); if (abertoId) renderExtras();
+}
+function menuUsuario() {
+  const m = $("#usrm");
+  m.innerHTML = PESSOAS.map(p => `<button data-p="${esc(p)}" class="${quem() === p ? "on" : ""}"><span>${esc(p)}${PAPEL[p] ? `<small>${PAPEL[p]}</small>` : ""}</span><span>${quem() === p ? "✔" : ""}</span></button>`).join("");
+  m.onclick = e => { e.stopPropagation(); const b = e.target.closest("[data-p]"); if (b) trocarUsuario(b.dataset.p); };
+  m.classList.toggle("on");
+}
 function pedirIdentidade() {
   if ($("#quem")) return;
   const d = document.createElement("div"); d.className = "quem"; d.id = "quem";
-  d.innerHTML = `<div><h3>Quem é você?</h3><p>Assim o histórico e os avisos de conversa ficam certos. Fica salvo neste navegador.</p>${PESSOAS.map(p => `<button class="btn" data-p="${esc(p)}">${esc(p)}</button>`).join("")}</div>`;
+  d.innerHTML = `<div><h3>Quem é você?</h3><p>Assim o histórico e os avisos de conversa ficam certos. Fica salvo neste navegador.</p>${PESSOAS.map(p => `<button class="btn" data-p="${esc(p)}">${esc(p)}${PAPEL[p] ? " · " + PAPEL[p] : ""}</button>`).join("")}</div>`;
   d.onclick = e => {
     const b = e.target.closest("[data-p]"); if (!b) return;
     localStorage.setItem("nexon_eu", b.dataset.p); d.remove(); render(); if (abertoId) renderExtras();
@@ -666,7 +685,8 @@ function init() {
     if (e.target.closest("a")) return;
     const tr = e.target.closest("tr.row"); if (tr) abrir(tr.dataset.id);
   };
-  $("#trocar").onclick = () => { localStorage.removeItem("nexon_eu"); render(); pedirIdentidade(); };
+  $("#usr").onclick = e => { e.stopPropagation(); menuUsuario(); };
+  document.addEventListener("click", () => $("#usrm").classList.remove("on"));
   $("#ov").onclick = fechar;
   $("#dFechar").onclick = fechar;
   document.addEventListener("keydown", e => { if (e.key === "Escape") fechar(); });
