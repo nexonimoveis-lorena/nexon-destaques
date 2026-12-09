@@ -108,6 +108,7 @@ summary{cursor:pointer;font-weight:600;color:var(--navy)}
 .tab.on{color:var(--navy);border-bottom-color:var(--blue)}
 .tab .n{display:inline-block;margin-left:8px;min-width:22px;padding:1px 7px;border-radius:999px;background:#e8edf5;font-size:12px;color:var(--navy2);text-align:center}
 .tab.on .n{background:var(--blue);color:#fff}
+.btn.ok{background:#1f8a4c}
 .tab.ex{margin-left:auto;font-weight:500;font-size:13px}
 .tab.rod{border:2px solid var(--blue);border-radius:10px;color:var(--blue);padding:7px 14px;margin:0 8px 8px 0;align-self:center}
 .tab.rod:hover{background:#eaf2fd;color:var(--blue)}
@@ -166,16 +167,16 @@ const PESSOAS = ["Pedro", "Vagner", "Marketing"];
 /* ======================== */
 
 // valor guardado na planilha -> nome mostrado
-const LBL = { "Solicitado": "Em análise", "Em destaque": "Rodando", "Pausado": "Pausado", "Encerrado": "Encerrado" };
+const LBL = { "Solicitado": "Solicitado", "Em destaque": "Rodando", "Pausado": "Pausado", "Encerrado": "Encerrado" };
 const CLS = { "Em destaque": 0, "Solicitado": 1, "Pausado": 2, "Encerrado": 3 };
 const ABAS = [
   ["rodando", "Rodando", "Em destaque"],
-  ["analise", "Em análise", "Solicitado"],
+  ["analise", "Solicitado", "Solicitado"],
   ["pausado", "Pausados", "Pausado"],
   ["encerrado", "Encerrados", "Encerrado"]
 ];
 const VAZIO = {
-  analise: "Nenhuma solicitação em análise.",
+  analise: "Nenhuma solicitação pendente.",
   rodando: "Nenhum imóvel rodando agora.",
   pausado: "Nenhum imóvel pausado.",
   encerrado: "Nenhum imóvel encerrado.",
@@ -371,7 +372,7 @@ function abrir(id) {
           <label class="f full"><span>Solicitado por *</span><select name="pedido_por" required><option value="">Selecione…</option>${opt(SOLICITANTES, "")}</select></label>
           <label class="f full"><span>Observações</span><textarea name="obs" placeholder="Ex.: destacar a piscina, público de Lorena e Guará…"></textarea></label>
         </div>
-        <div class="hint">O imóvel entra em <b>Em análise</b>. Quando o marketing colocar para rodar, a data de início é registrada sozinha.</div>
+        <div class="hint"><b>Enviar solicitação</b>: o imóvel entra em <b>Solicitado</b> e o marketing coloca para rodar. <b>Já está rodando</b>: entra direto em <b>Rodando</b>, sem passar pela solicitação (use quando o pedido veio por outro meio, como WhatsApp).</div>
       </form>`;
   } else {
     const solic = SOLICITANTES.includes(i.pedido_por) || !i.pedido_por ? SOLICITANTES : [...SOLICITANTES, i.pedido_por];
@@ -383,7 +384,7 @@ function abrir(id) {
           <label class="f"><span>Código do imóvel *</span><input name="codigo" value="${esc(i.codigo)}" required></label>
           <label class="f"><span>Tipo</span><select name="tipo">${opt(["Venda", "Locação"], i.tipo)}</select></label>
           <label class="f full"><span>Link da página no site</span><input name="link" value="${esc(i.link)}" placeholder="https://www.nexonimoveis.com.br/..."></label>
-          <label class="f"><span>Status</span><select name="status">${opt([["Solicitado", "Em análise"], ["Em destaque", "Rodando"], ["Pausado", "Pausado"], ["Encerrado", "Encerrado"]], atual)}</select></label>
+          <label class="f"><span>Status</span><select name="status">${opt([["Solicitado", "Solicitado"], ["Em destaque", "Rodando"], ["Pausado", "Pausado"], ["Encerrado", "Encerrado"]], atual)}</select></label>
           <label class="f"><span>Solicitado por</span><select name="pedido_por"><option value=""></option>${opt(solic, i.pedido_por)}</select></label>
           <label class="f"><span>Solicitado em</span><input type="date" name="pedido_em" value="${esc(i.pedido_em)}"></label>
           <label class="f"><span>Rodando desde</span><input type="date" name="destaque_desde" value="${esc(i.destaque_desde)}"></label>
@@ -405,16 +406,19 @@ function abrir(id) {
   $("#dBody").innerHTML = form + `<div id="extras"></div>`;
 
   $("#dFoot").innerHTML = novo
-    ? `<div class="sp"></div><button class="btn sec" id="bCanc">Cancelar</button><button class="btn" id="bSalvar">Enviar solicitação</button>`
+    ? `<div class="sp"></div><button class="btn sec" id="bCanc">Cancelar</button><button class="btn sec" id="bSalvar">Enviar solicitação</button><button class="btn ok" id="bDireto">Já está rodando</button>`
     : i.excluido
       ? `<button class="btn sec" id="bRest">Restaurar</button><div class="sp"></div><button class="btn sec" id="bCanc">Fechar</button>`
-      : `<button class="btn dan" id="bExc">Excluir</button><div class="sp"></div><button class="btn sec" id="bCanc">Fechar</button><button class="btn" id="bSalvar">Salvar</button>`;
+      : `<button class="btn dan" id="bExc">Excluir</button>${i.status === "Em destaque" ? '<button class="btn sec" id="bPausa">⏸ Pausar</button>' : i.status === "Pausado" ? '<button class="btn sec" id="bRetoma">▶ Retomar</button>' : ""}<div class="sp"></div><button class="btn sec" id="bCanc">Fechar</button><button class="btn" id="bSalvar">Salvar</button>`;
 
   $("#bCanc").onclick = fechar;
-  if ($("#bSalvar")) $("#bSalvar").onclick = salvar;
+  if ($("#bSalvar")) $("#bSalvar").onclick = () => salvar(false);
+  if ($("#bDireto")) $("#bDireto").onclick = () => salvar(true);
+  if ($("#bPausa")) $("#bPausa").onclick = () => mudarStatus("Pausado", "pausado");
+  if ($("#bRetoma")) $("#bRetoma").onclick = () => mudarStatus("Em destaque", "rodando");
   if ($("#bExc")) $("#bExc").onclick = () => mudarLixeira("excluir");
   if ($("#bRest")) $("#bRest").onclick = () => mudarLixeira("restaurar");
-  $("#frm").onsubmit = e => { e.preventDefault(); salvar(); };
+  $("#frm").onsubmit = e => { e.preventDefault(); salvar(false); };
 
   renderExtras();
   $("#ov").classList.add("on"); $("#dr").classList.add("on"); $("#dr").setAttribute("aria-hidden", "false");
@@ -453,22 +457,38 @@ function fechar() {
   $("#ov").classList.remove("on"); $("#dr").classList.remove("on"); $("#dr").setAttribute("aria-hidden", "true");
 }
 
-async function salvar() {
+async function salvar(direto) {
   const f = $("#frm"); if (!f.reportValidity()) return;
   const novo = !abertoId;
   const item = Object.fromEntries(new FormData(f).entries());
   if (item.link && !linkSeguro(item.link)) { toast("Link inválido"); return; }
   if (item.link) item.link = linkSeguro(item.link);
-  if (novo) { item.status = "Solicitado"; item.pedido_em = hoje(); }
+  if (novo) { item.status = direto ? "Em destaque" : "Solicitado"; item.pedido_em = hoje(); }
   item.id = abertoId || "";
-  const b = $("#bSalvar"); b.disabled = true; b.textContent = "Salvando…";
+  const b = $(direto ? "#bDireto" : "#bSalvar"), txt0 = b.textContent;
+  document.querySelectorAll("#dFoot .btn").forEach(x => x.disabled = true); b.textContent = "Salvando…";
   try {
     await enviar({ action: "salvar", item, autor: novo ? item.pedido_por : quem() });
-    toast(novo ? "Solicitação enviada" : "Alterações salvas");
-    if (novo) { filtro.aba = "analise"; ordem = ordemPadrao("analise"); }
+    toast(novo ? (direto ? "Imóvel já está rodando" : "Solicitação enviada") : "Alterações salvas");
+    if (novo) { const a = direto ? "rodando" : "analise"; filtro.aba = a; ordem = ordemPadrao(a); }
     fechar(); await carregar();
   } catch (e) { toast("Erro: " + e.message); }
-  finally { if (b.isConnected) { b.disabled = false; b.textContent = novo ? "Enviar solicitação" : "Salvar"; } }
+  finally { if (b.isConnected) { document.querySelectorAll("#dFoot .btn").forEach(x => x.disabled = false); b.textContent = txt0; } }
+}
+
+async function mudarStatus(status, aba) {
+  const f = $("#frm"); if (!f.reportValidity()) return;
+  const item = Object.fromEntries(new FormData(f).entries());
+  if (item.link && !linkSeguro(item.link)) { toast("Link inválido"); return; }
+  if (item.link) item.link = linkSeguro(item.link);
+  item.id = abertoId; item.status = status;
+  document.querySelectorAll("#dFoot .btn").forEach(x => x.disabled = true);
+  try {
+    await enviar({ action: "salvar", item, autor: quem() });
+    toast(status === "Pausado" ? "Imóvel pausado" : "Imóvel rodando de novo");
+    filtro.aba = aba; ordem = ordemPadrao(aba);
+    fechar(); await carregar();
+  } catch (e) { toast("Erro: " + e.message); document.querySelectorAll("#dFoot .btn").forEach(x => x.disabled = false); }
 }
 
 async function comentar() {
