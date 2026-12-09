@@ -233,7 +233,7 @@ const VAZIO = {
   pausado: "Nenhum imóvel pausado.",
   encerrado: "Nenhum imóvel encerrado."
 };
-const PEDIDOS = { valor: "💰 Baixou o valor", excluir: "🗑 Excluir do site", fotos: "📷 Atualizar fotos", outro: "✏️ Outra alteração" };
+const PEDIDOS = { valor: "💰 Baixou o valor", excluir: "🗑 Remover destaque", fotos: "📷 Atualizar fotos", outro: "✏️ Outra alteração" };
 // WhatsApp para o botão "Avisar no WhatsApp" (só números, com 55 e DDD). Vazio = o WhatsApp deixa escolher o contato.
 const WHATS = { trafego: "", imobiliaria: "5512996836634" };
 const SITE_URL = "https://nexonimoveis-lorena.github.io/nexon-destaques/";
@@ -537,21 +537,20 @@ function renderExtras() {
       <div class="t">🔔 ${PEDIDOS[um.tipo] ? "Pedido de " : "Mensagem de "}${esc(um.autor)} · ${dataHoraBR(um.criado_em)}</div>
       ${PEDIDOS[um.tipo] ? `<div><span class="tagp" style="margin-top:6px">${esc(PEDIDOS[um.tipo])}</span></div>` : ""}
       ${um.texto ? `<div class="q">${esc(um.texto)}</div>` : ""}
-      <div class="btns"><button class="btn ok" id="bVisto">✔ Ok, visto</button>${meuLado() === "trafego" ? '<button class="btn" id="bFeito">✔ Feito</button>' : ""}</div>
+      <div class="btns"><button class="btn ok" id="bFeito">✔ Feito</button></div>
     </div>` : "";
-  if ($("#bVisto")) $("#bVisto").onclick = () => marcarVisto();
-  if ($("#bFeito")) $("#bFeito").onclick = () => comentar("feito");
+  if ($("#bFeito")) $("#bFeito").onclick = () => (meuLado() === "trafego" && pedidoAberto(abertoId)) ? comentar("feito") : marcarVisto();
 
   el.innerHTML = `
     <div class="sec-t">Chat com ${meuLado() === "trafego" ? "a imobiliária" : "o Advanced (tráfego pago)"}</div>
     <div class="chat" id="cms">${cms.length ? cms.map(c => bolha(c, c.autor === eu)).join("") : '<div class="sys">Nenhuma mensagem ainda.</div>'}</div>
     <div class="chips">${Object.entries(PEDIDOS).map(([k, l]) => `<button type="button" class="chip ${chipSel === k ? "on" : ""}" data-k="${k}">${l}</button>`).join("")}</div>
-    ${chipSel === "valor" ? `<div class="valnovo">Novo valor (R$): <input id="novoVal" inputmode="decimal" placeholder="ex.: 450.000" value="${esc($("#novoVal")?.value || "")}"></div>` : ""}
+    ${chipSel === "valor" ? `<div class="valnovo">Novo valor (R$): <input id="novoVal" inputmode="decimal" placeholder="0,00" value="${esc($("#novoVal")?.value || "")}"></div>` : ""}
     <div class="newc">
       <div class="col"><textarea id="novoCm" placeholder="${chipSel ? "Detalhe o pedido (opcional)…" : "Escreva uma mensagem ou escolha um tipo de pedido acima…"}"></textarea></div>
       <button class="btn" id="bCm">${chipSel ? "Enviar pedido" : "Enviar"}</button>
     </div>
-    <div style="margin-top:8px"><button class="btn sec sm" id="bZap" type="button">📲 Avisar no WhatsApp</button></div>
+    <div style="margin-top:8px">${meuLado() === "trafego" && pedidoAberto(abertoId) && !um ? '<button class="btn ok sm" id="bFeito2" type="button">✔ Feito</button> ' : ""}<button class="btn sec sm" id="bZap" type="button">📲 Avisar no WhatsApp</button></div>
     <div class="hint">Enviando como <b>${esc(eu || "—")}</b>. ${chipSel ? "O outro lado vai receber um alerta de pedido." : "O outro lado recebe um alerta de mensagem nova."}</div>`;
   $("#histBox").innerHTML = `<details><summary>Histórico (${hs.length})</summary>
       <div style="margin-top:8px">${hs.map(h => { const l = histLinhas(h); return `<div class="hist"><b>${esc(h.autor && h.autor !== "—" ? h.autor : "Alguém")}</b> · <span class="mut">${dataHoraBR(h.criado_em)}</span><ul>${l.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>`; }).join("") || '<div class="mut">Sem registros.</div>'}</div>
@@ -561,6 +560,7 @@ function renderExtras() {
   el.querySelectorAll(".chip").forEach(b => b.onclick = () => { chipSel = chipSel === b.dataset.k ? "" : b.dataset.k; renderExtras(); $("#novoCm").focus(); });
   $("#bCm").onclick = () => comentar(chipSel);
   $("#bZap").onclick = avisarWhats;
+  if ($("#bFeito2")) $("#bFeito2").onclick = () => comentar("feito");
   $("#novoCm").onkeydown = e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) comentar(chipSel); };
 }
 
@@ -631,6 +631,16 @@ function fechar() {
   $("#ov").classList.remove("on"); $("#dr").classList.remove("on"); $("#dr").setAttribute("aria-hidden", "true");
 }
 
+function maskReais(el) {
+  const d = el.value.replace(/\D/g, "").replace(/^0+/, "");
+  if (!d) { el.value = ""; return; }
+  const s = d.padStart(3, "0");
+  el.value = s.slice(0, -2).replace(/\B(?=(\d{3})+(?!\d))/g, ".") + "," + s.slice(-2);
+}
+document.addEventListener("input", e => {
+  const el = e.target;
+  if (el.id === "novoVal" || ["verba", "valor_gasto", "custo_lead"].includes(el.name)) maskReais(el);
+});
 const custoAuto = (g, l) => { const a = numero(g), b = numero(l); return a > 0 && b > 0 ? (a / b).toFixed(2).replace(".", ",") : ""; };
 // Só os campos que a pessoa realmente mudou, para nunca apagar o que outro escreveu.
 function coletarMudancas(f) {
