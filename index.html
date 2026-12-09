@@ -151,6 +151,9 @@ tr.row.tem-pend td:first-child{box-shadow:inset 4px 0 0 #f08a24}
 .chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 11px;font:inherit;font-size:13px;cursor:pointer}
 .chip:hover{border-color:var(--navy)}
 .chip.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.excl{margin:28px 0 6px;text-align:center}
+.excl a{font-size:12px;color:#9aa5b4;cursor:pointer;text-decoration:underline}
+.excl a:hover{color:#d64545}
 .hist b{font-size:12px}.hist ul{margin:4px 0 0;padding-left:18px}.hist li{margin:2px 0}
 .aviso{display:none!important}
 .aviso{background:#fff8e6;border:1px solid #f1deaa;color:#7a5b00;border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:13px}
@@ -176,7 +179,7 @@ tr.row.exr td{opacity:.7}
   <div class="bar">
     <input id="q" placeholder="Buscar código, observação…" type="search">
     <select id="fTipo">
-      <option value="">Venda e locação</option>
+      <option value="">Todos os tipos</option>
       <option>Venda</option>
       <option>Locação</option>
     </select>
@@ -340,7 +343,7 @@ function render() {
   const q = filtro.q.trim().toLowerCase();
   const st = ABAS.find(a => a[0] === filtro.aba)?.[2];
   let lista = vivos.filter(i => i.status === st);
-  if (filtro.tipo) lista = lista.filter(i => i.tipo === filtro.tipo);
+  if (filtro.tipo) lista = lista.filter(i => i.tipo === filtro.tipo || i.tipo === "Venda e locação");
   if (q) lista = lista.filter(i => [i.codigo, i.obs, i.pedido_por, i.tipo].join(" ").toLowerCase().includes(q));
 
   lista.sort((a, b) => {
@@ -414,7 +417,7 @@ function abrir(id, modo) {
       <form id="frm" autocomplete="off">
         <div class="grid">
           <label class="f"><span>Código do imóvel *</span><input name="codigo" required></label>
-          <label class="f"><span>Tipo</span><select name="tipo">${opt(["Venda", "Locação"], "Venda")}</select></label>
+          <label class="f"><span>Tipo</span><select name="tipo">${opt(["Venda", "Locação", "Venda e locação"], "Venda")}</select></label>
           <label class="f full"><span>Link da página no site</span><input name="link" placeholder="https://www.nexonimoveis.com.br/..."></label>
           ${abertoModo === "novo"
             ? `<label class="f full"><span>Quem pediu (opcional)</span><select name="pedido_por"><option value="">—</option>${opt(SOLICITANTES, "")}</select></label>`
@@ -431,7 +434,7 @@ function abrir(id, modo) {
       <form id="frm" autocomplete="off">
         <div class="grid">
           <label class="f"><span>Código do imóvel *</span><input name="codigo" value="${esc(i.codigo)}" required></label>
-          <label class="f"><span>Tipo</span><select name="tipo">${opt(["Venda", "Locação"], i.tipo)}</select></label>
+          <label class="f"><span>Tipo</span><select name="tipo">${opt(["Venda", "Locação", "Venda e locação"], i.tipo)}</select></label>
           <label class="f full"><span>Link da página no site</span><input name="link" value="${esc(i.link)}" placeholder="https://www.nexonimoveis.com.br/..."></label>
           <label class="f"><span>Status</span><select name="status">${opt([["Solicitado", "Solicitado"], ["Em destaque", "Rodando"], ["Pausado", "Pausado"], ["Encerrado", "Encerrado"]], atual)}</select></label>
           <label class="f"><span>Solicitado por</span><select name="pedido_por"><option value=""></option>${opt(solic, i.pedido_por)}</select></label>
@@ -456,7 +459,7 @@ function abrir(id, modo) {
       <div class="hint">Não esqueça de clicar em <b>Salvar</b> depois de preencher.</div>
     </details>`;
   const obsBox = novo ? "" : `<div class="sec-t">Observações</div><textarea form="frm" name="obs" rows="3" style="width:100%" placeholder="Ex.: destacar a piscina, público de Lorena e Guará…">${esc(i.obs)}</textarea><div class="hint">Clique em <b>Salvar</b> depois de editar.</div>`;
-  $("#dBody").innerHTML = `<div id="banner"></div>` + form + `<div id="extras"></div>` + obsBox + trafego + `<div id="histBox"></div>`;
+  $("#dBody").innerHTML = `<div id="banner"></div>` + form + `<div id="extras"></div>` + obsBox + trafego + `<div id="histBox"></div>` + (novo ? "" : `<div class="excl"><a id="bExcl">Excluir imóvel</a></div>`);
   $("#dBody").scrollTop = 0;
 
   $("#dFoot").innerHTML = novo
@@ -466,6 +469,7 @@ function abrir(id, modo) {
   $("#bCanc").onclick = fechar;
   if ($("#bSalvar")) $("#bSalvar").onclick = () => salvar();
   if ($("#bEnc")) $("#bEnc").onclick = () => { if (confirm("Encerrar este anúncio? Ele vai para a aba Encerrados, com o histórico.")) mudarStatus("Encerrado", "encerrado"); };
+  if ($("#bExcl")) $("#bExcl").onclick = () => mudarLixeira("excluir");
   if ($("#bPausa")) $("#bPausa").onclick = () => mudarStatus("Pausado", "pausado");
   if ($("#bRetoma")) $("#bRetoma").onclick = () => mudarStatus("Em destaque", "rodando");
   $("#frm").onsubmit = e => { e.preventDefault(); salvar(); };
@@ -636,10 +640,10 @@ async function marcarVisto() {
 }
 
 async function mudarLixeira(action) {
-  if (action === "excluir" && !confirm("Excluir este imóvel? Ele vai para a aba Excluídos e dá para restaurar depois.")) return;
+  if (action === "excluir" && !confirm("Excluir este imóvel de vez? Ele some do site, junto com o chat e o histórico. Os dados ficam guardados só na planilha.")) return;
   try {
     await enviar({ action, id: abertoId });
-    toast(action === "excluir" ? "Movido para Excluídos" : "Restaurado");
+    toast(action === "excluir" ? "Imóvel excluído" : "Restaurado");
     fechar(); await carregar();
   } catch (e) { toast("Erro: " + e.message); }
 }
