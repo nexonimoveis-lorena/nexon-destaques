@@ -109,6 +109,11 @@ summary{cursor:pointer;font-weight:600;color:var(--navy)}
 .tab .n{display:inline-block;margin-left:8px;min-width:22px;padding:1px 7px;border-radius:999px;background:#e8edf5;font-size:12px;color:var(--navy2);text-align:center}
 .tab.on .n{background:var(--blue);color:#fff}
 .tab.ex{margin-left:auto;font-weight:500;font-size:13px}
+.tab.rod{border:2px solid var(--blue);border-radius:10px;color:var(--blue);padding:7px 14px;margin:0 8px 8px 0;align-self:center}
+.tab.rod:hover{background:#eaf2fd;color:var(--blue)}
+.tab.rod.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+.tab.rod .n{background:#dbe9fb;color:var(--blue)}
+.tab.rod.on .n{background:#fff;color:var(--blue)}
 .aviso{background:#fff8e6;border:1px solid #f1deaa;color:#7a5b00;border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:13px}
 tr.row.exr td{opacity:.7}
 .newc{align-items:flex-end}
@@ -164,8 +169,8 @@ const PESSOAS = ["Pedro", "Vagner", "Marketing"];
 const LBL = { "Solicitado": "Em análise", "Em destaque": "Rodando", "Pausado": "Pausado", "Encerrado": "Encerrado" };
 const CLS = { "Em destaque": 0, "Solicitado": 1, "Pausado": 2, "Encerrado": 3 };
 const ABAS = [
-  ["analise", "Em análise", "Solicitado"],
   ["rodando", "Rodando", "Em destaque"],
+  ["analise", "Em análise", "Solicitado"],
   ["pausado", "Pausados", "Pausado"],
   ["encerrado", "Encerrados", "Encerrado"]
 ];
@@ -274,7 +279,7 @@ function render() {
   const vivos = DB.imoveis.filter(i => !i.excluido);
   const nEx = DB.imoveis.length - vivos.length;
   $("#tabs").innerHTML = ABAS.map(([a, l, s]) =>
-    `<button class="tab ${filtro.aba === a ? "on" : ""}" data-a="${a}">${l}<span class="n">${vivos.filter(i => i.status === s).length}</span></button>`).join("")
+    `<button class="tab ${a === "rodando" ? "rod" : ""} ${filtro.aba === a ? "on" : ""}" data-a="${a}">${l}<span class="n">${vivos.filter(i => i.status === s).length}</span></button>`).join("")
     + `<button class="tab ex ${filtro.aba === "excluidos" ? "on" : ""}" data-a="excluidos">Excluídos<span class="n">${nEx}</span></button>`;
 
   $("#aviso").textContent = filtro.aba === "excluidos"
