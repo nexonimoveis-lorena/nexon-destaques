@@ -476,24 +476,23 @@ function abrir(id, modo) {
           <label class="f"><span>Solicitado por</span><select name="pedido_por"><option value=""></option>${opt(solic, i.pedido_por)}</select></label>
           <label class="f"><span>Solicitado em</span><input type="date" name="pedido_em" value="${esc(i.pedido_em)}"></label>
           <label class="f"><span>Rodando desde</span><input type="date" name="destaque_desde" value="${esc(i.destaque_desde)}"></label>
-          <label class="f"><span>Valor esperado de gasto (R$)</span><input name="verba" value="${esc(i.verba)}" placeholder="orçamento, ex.: 300" inputmode="decimal"></label>
-          <label class="f"><span>Encerrado em</span><input type="date" name="encerrado_em" value="${esc(i.encerrado_em)}"></label>
-          <label class="f full"><span>Motivo do encerramento</span><select name="motivo_encerramento"><option value="">—</option>${MOTIVOS.map(m => `<option ${i.motivo_encerramento === m ? "selected" : ""}>${m}</option>`).join("")}</select></label>
-        </div>
-        <div class="hint">Ao mudar o status para <b>Rodando</b>, a data de início é preenchida sozinha se estiver vazia. O mesmo vale para <b>Encerrado</b>.</div>
+          </div>
       </form>`;
   }
   chipSel = "";
   const trafego = novo ? "" : `
-    <details ${i.valor_gasto || i.leads || i.cliques || i.custo_lead ? "open" : ""}>
-      <summary>Dados de tráfego</summary>
+    <details ${i.valor_gasto || i.leads || i.cliques || i.custo_lead || i.verba || i.motivo_encerramento ? "open" : ""}>
+      <summary>Dados de tráfego e encerramento</summary>
       <div class="grid" style="margin-top:12px">
+        <label class="f"><span>Valor esperado de gasto (R$)</span><input form="frm" name="verba" value="${esc(i.verba)}" placeholder="orçamento, ex.: 300" inputmode="decimal"></label>
+          <label class="f"><span>Encerrado em</span><input form="frm" type="date" name="encerrado_em" value="${esc(i.encerrado_em)}"></label>
+          <label class="f full"><span>Motivo do encerramento</span><select form="frm" name="motivo_encerramento"><option value="">—</option>${MOTIVOS.map(m => `<option ${i.motivo_encerramento === m ? "selected" : ""}>${m}</option>`).join("")}</select></label>
         <label class="f"><span>Valor gasto / custo total (R$)</span><input form="frm" name="valor_gasto" value="${esc(i.valor_gasto)}" inputmode="decimal"></label>
         <label class="f"><span>Leads</span><input form="frm" name="leads" value="${esc(i.leads)}" inputmode="numeric"></label>
         <label class="f"><span>Cliques</span><input form="frm" name="cliques" value="${esc(i.cliques)}" inputmode="numeric"></label>
         <label class="f"><span>Custo por lead (R$)</span><input form="frm" name="custo_lead" value="${esc(i.custo_lead)}" inputmode="decimal" placeholder="calculado sozinho"></label>
       </div>
-      <div class="hint">Não esqueça de clicar em <b>Salvar</b> depois de preencher.</div>
+      <div class="hint">Ao mudar o status para <b>Rodando</b> ou <b>Encerrado</b>, a data é preenchida sozinha se estiver vazia. Não esqueça de clicar em <b>Salvar</b>.</div>
     </details>`;
   const obsBox = novo ? "" : `<div class="sec-t">Observações</div><textarea form="frm" name="obs" rows="3" style="width:100%" placeholder="Ex.: destacar a piscina, público de Lorena e Guará…">${esc(i.obs)}</textarea><div class="hint">Clique em <b>Salvar</b> depois de editar.</div>`;
   $("#dBody").innerHTML = `<div id="banner"></div>` + form + `<div id="extras"></div>` + obsBox + trafego + `<div id="histBox"></div>` + (novo ? "" : `<div class="excl"><a id="bExcl">Excluir imóvel</a></div>`);
