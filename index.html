@@ -109,12 +109,31 @@ summary{cursor:pointer;font-weight:600;color:var(--navy)}
 .tab .n{display:inline-block;margin-left:8px;min-width:22px;padding:1px 7px;border-radius:999px;background:#e8edf5;font-size:12px;color:var(--navy2);text-align:center}
 .tab.on .n{background:var(--blue);color:#fff}
 .btn.ok{background:#1f8a4c}
-.tab.ex{margin-left:auto;font-weight:500;font-size:13px}
+.tab.sol{--c:#1f8a4c;--bg:#eaf7ef;--bd:#bfe3cc}
+.tab.pau{--c:#946200;--bg:#fff6dc;--bd:#f1dd9c}
+.tab.enc{--c:#c23a3a;--bg:#fdecec;--bd:#f2c3c3}
+.tab.sol,.tab.pau,.tab.enc{background:var(--bg);border:2px solid var(--bd);border-radius:10px;color:var(--c);padding:7px 14px;margin:0 8px 8px 0;align-self:center}
+.tab.sol:hover,.tab.pau:hover,.tab.enc:hover{color:var(--c);filter:brightness(.97)}
+.tab.sol.on,.tab.pau.on,.tab.enc.on{border-color:var(--c);color:var(--c)}
+.tab.sol .n,.tab.pau .n,.tab.enc .n{background:#fff;color:var(--c)}
+.tab.sol.on .n,.tab.pau.on .n,.tab.enc.on .n{background:var(--c);color:#fff}
+.tab .al{display:inline-block;margin-left:6px;min-width:20px;padding:1px 6px;border-radius:999px;background:#e5484d;color:#fff;font-size:11px;font-weight:700;text-align:center}
+.pend{display:inline-block;background:#fff1e0;color:#b4540f;border:1px solid #f6cf9f;font-weight:700;font-size:12px;padding:3px 9px;border-radius:999px;white-space:nowrap}
+.aguard{display:block;font-size:11px;color:var(--mut);margin-top:3px}
+tr.row.tem-pend td:first-child{box-shadow:inset 4px 0 0 #f08a24}
+.rodape{margin:14px 4px 0;font-size:12px;color:var(--mut)}
+.rodape a{color:var(--blue);cursor:pointer;margin-left:6px}
+.quem{position:fixed;inset:0;background:rgba(11,31,58,.55);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
+.quem div{background:#fff;border-radius:14px;padding:24px;max-width:360px;width:100%;text-align:center}
+.quem h3{margin:0 0 6px}.quem p{margin:0 0 16px;color:var(--mut);font-size:13px}
+.quem button{display:block;width:100%;margin-top:8px;padding:12px}
+.hist b{font-size:12px}.hist ul{margin:4px 0 0;padding-left:18px}.hist li{margin:2px 0}
 .tab.rod{border:2px solid var(--blue);border-radius:10px;color:var(--blue);padding:7px 14px;margin:0 8px 8px 0;align-self:center}
 .tab.rod:hover{background:#eaf2fd;color:var(--blue)}
 .tab.rod.on{background:var(--blue);color:#fff;border-color:var(--blue)}
 .tab.rod .n{background:#dbe9fb;color:var(--blue)}
 .tab.rod.on .n{background:#fff;color:var(--blue)}
+.aviso{display:none!important}
 .aviso{background:#fff8e6;border:1px solid #f1deaa;color:#7a5b00;border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:13px}
 tr.row.exr td{opacity:.7}
 .newc{align-items:flex-end}
@@ -144,11 +163,11 @@ tr.row.exr td{opacity:.7}
     <div class="sp"></div>
     <button class="btn sec" id="bSolic">Solicitar imóvel</button><button class="btn" id="bNovo">+ Novo imóvel</button>
   </div>
-  <div class="aviso" id="aviso" style="display:none"></div>
   <div class="tbl"><table>
     <thead><tr id="thead"></tr></thead>
     <tbody id="tbody"></tbody>
   </table></div>
+  <div class="rodape">Você é <b id="eu"></b><a id="trocar">trocar</a></div>
 </main>
 
 <div class="ov" id="ov"></div>
@@ -179,10 +198,9 @@ const VAZIO = {
   analise: "Nenhuma solicitação pendente.",
   rodando: "Nenhum imóvel rodando agora.",
   pausado: "Nenhum imóvel pausado.",
-  encerrado: "Nenhum imóvel encerrado.",
-  excluidos: "Nenhum imóvel excluído."
+  encerrado: "Nenhum imóvel encerrado."
 };
-const CAMPOS = ["codigo", "link", "tipo", "status", "pedido_por", "pedido_em", "destaque_desde", "encerrado_em", "verba", "leads", "cliques", "custo_lead", "obs"];
+const CAMPOS = ["codigo", "link", "tipo", "status", "pedido_por", "pedido_em", "destaque_desde", "encerrado_em", "verba", "valor_gasto", "leads", "cliques", "custo_lead", "obs"];
 
 const $ = s => document.querySelector(s);
 const api = () => API_URL || localStorage.getItem("nexon_api") || "";
@@ -193,8 +211,8 @@ let abertoId = null, abertoModo = "solicitar";
 
 const COLS = [
   ["codigo", "Código"], ["link", "Site"], ["tipo", "Tipo"], ["status", "Status"],
-  ["pedido_por", "Solicitado por"], ["pedido_em", "Solicitado em"], ["destaque_desde", "Rodando desde"],
-  ["dias", "Tempo divulgando"], ["verba", "Verba"], ["coment", "Conversa"], ["acao", ""]
+  ["pedido_por", "Solicitado por"], ["dias", "Tempo divulgando"], ["pedido_em", "Solicitado em"],
+  ["destaque_desde", "Rodando desde"], ["valor_gasto", "Valor gasto"], ["coment", "Conversa"], ["acao", ""]
 ];
 
 /* ---------- utilidades ---------- */
@@ -217,11 +235,13 @@ function linkSeguro(u) {
 }
 function sIdx(s) { return CLS[s] ?? 1; }
 function quem() { return localStorage.getItem("nexon_eu") || ""; }
+const ladoDe = n => !n ? "" : (n === "Marketing" ? "trafego" : "imobiliaria");
+const meuLado = () => ladoDe(quem());
+const pendenteParaMim = i => !!i.conversa_pendente && i.conversa_pendente === meuLado();
 function toast(t) { const el = $("#toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("on"), 2800); }
 function nComent(id) { return DB.comentarios.filter(c => c.imovel_id === id).length; }
 function ordemPadrao(aba) {
   if (aba === "analise") return { col: "pedido_em", dir: 1 };
-  if (aba === "excluidos") return { col: "pedido_em", dir: -1 };
   return { col: "dias", dir: -1 };
 }
 function tempoTexto(i) {
@@ -238,7 +258,7 @@ function tempoTexto(i) {
 function valorOrdem(i, col) {
   if (col === "status") return sIdx(i.status);
   if (col === "dias") return i.destaque_desde ? dias(i.destaque_desde, i.status === "Encerrado" ? i.encerrado_em : null) : -1;
-  if (col === "verba") { const n = numero(i.verba); return isNaN(n) ? -1 : n; }
+  if (col === "valor_gasto") { const n = numero(i.valor_gasto); return isNaN(n) ? -1 : n; }
   if (col === "coment") return nComent(i.id);
   return String(i[col] || "").toLowerCase();
 }
@@ -260,7 +280,8 @@ async function carregar(silencioso) {
       ordem = ordemPadrao(filtro.aba);
     }
     render();
-    if (abertoId) renderExtras();
+    if (abertoId) { marcarLido(abertoId); renderExtras(); }
+    if (!quem()) pedirIdentidade();
     $("#sync").textContent = "Atualizado às " + new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
   } catch (e) {
     $("#sync").textContent = "Sem conexão";
@@ -278,56 +299,54 @@ async function enviar(body) {
 /* ---------- abas + tabela ---------- */
 function render() {
   const vivos = DB.imoveis.filter(i => !i.excluido);
-  const nEx = DB.imoveis.length - vivos.length;
-  $("#tabs").innerHTML = ABAS.map(([a, l, s]) =>
-    `<button class="tab ${a === "rodando" ? "rod" : ""} ${filtro.aba === a ? "on" : ""}" data-a="${a}">${l}<span class="n">${vivos.filter(i => i.status === s).length}</span></button>`).join("")
-    + `<button class="tab ex ${filtro.aba === "excluidos" ? "on" : ""}" data-a="excluidos">Excluídos<span class="n">${nEx}</span></button>`;
-
-  $("#aviso").textContent = filtro.aba === "excluidos"
-    ? "Aqui ficam os imóveis excluídos. Nada se perde: clique em Restaurar para trazer de volta."
-    : "";
-  $("#aviso").style.display = filtro.aba === "excluidos" ? "block" : "none";
+  const CORES = { analise: "sol", pausado: "pau", encerrado: "enc", rodando: "rod" };
+  $("#tabs").innerHTML = ABAS.map(([a, l, s]) => {
+    const da = vivos.filter(i => i.status === s);
+    const np = da.filter(pendenteParaMim).length;
+    return `<button class="tab ${CORES[a]} ${filtro.aba === a ? "on" : ""}" data-a="${a}">${l}<span class="n">${da.length}</span>${np ? `<span class="al" title="Conversas com mensagem nova">🔔 ${np}</span>` : ""}</button>`;
+  }).join("");
+  const totalPend = vivos.filter(pendenteParaMim).length;
+  document.title = (totalPend ? `(${totalPend}) ` : "") + "Nexon Imóveis · Destaques";
+  $("#eu").textContent = quem() || "ninguém";
 
   $("#thead").innerHTML = COLS.map(([k, l]) =>
     `<th data-k="${k}">${l}${ordem.col === k ? `<span class="ar">${ordem.dir > 0 ? "▲" : "▼"}</span>` : ""}</th>`).join("");
 
   const q = filtro.q.trim().toLowerCase();
-  let lista;
-  if (filtro.aba === "excluidos") lista = DB.imoveis.filter(i => i.excluido);
-  else {
-    const st = ABAS.find(a => a[0] === filtro.aba)?.[2];
-    lista = vivos.filter(i => i.status === st);
-  }
+  const st = ABAS.find(a => a[0] === filtro.aba)?.[2];
+  let lista = vivos.filter(i => i.status === st);
   if (filtro.tipo) lista = lista.filter(i => i.tipo === filtro.tipo);
   if (q) lista = lista.filter(i => [i.codigo, i.obs, i.pedido_por, i.tipo].join(" ").toLowerCase().includes(q));
 
   lista.sort((a, b) => {
+    const pa = pendenteParaMim(a) ? 1 : 0, pb = pendenteParaMim(b) ? 1 : 0;
+    if (pa !== pb) return pb - pa;
     const va = valorOrdem(a, ordem.col), vb = valorOrdem(b, ordem.col);
     if (va < vb) return -ordem.dir; if (va > vb) return ordem.dir;
     return valorOrdem(b, "dias") - valorOrdem(a, "dias");
   });
 
   if (!lista.length) {
-    $("#tbody").innerHTML = `<tr><td colspan="${COLS.length}"><div class="empty">${VAZIO[filtro.aba] || ""}${filtro.aba === "analise" ? "<br>Clique em <b>+ Novo imóvel</b> para abrir uma solicitação." : ""}</div></td></tr>`;
+    $("#tbody").innerHTML = `<tr><td colspan="${COLS.length}"><div class="empty">${VAZIO[filtro.aba] || ""}${filtro.aba === "analise" ? "<br>Clique em <b>Solicitar imóvel</b> para abrir uma solicitação." : ""}</div></td></tr>`;
     return;
   }
   $("#tbody").innerHTML = lista.map(i => {
     const lk = linkSeguro(i.link);
     const nc = nComent(i.id);
-    const acao = i.excluido
-      ? `<button class="btn sm sec rs">Restaurar</button>`
-      : i.status === "Solicitado" ? `<button class="btn sm go">▶ Colocar para rodar</button>` : "";
-    return `<tr class="row ${i.excluido ? "exr" : ""}" data-id="${esc(i.id)}">
+    const pend = pendenteParaMim(i);
+    const aguard = !!i.conversa_pendente && !pend;
+    const acao = i.status === "Solicitado" ? `<button class="btn sm go">▶ Colocar para rodar</button>` : "";
+    return `<tr class="row ${pend ? "tem-pend" : ""}" data-id="${esc(i.id)}">
       <td class="code">${esc(i.codigo)}</td>
       <td>${lk ? `<a class="lk" href="${esc(lk)}" target="_blank" rel="noopener">Ver no site ↗</a>` : '<span class="mut">sem link</span>'}</td>
       <td>${i.tipo ? `<span class="tipo">${esc(i.tipo)}</span>` : ""}</td>
       <td><span class="badge s${sIdx(i.status)}">${esc(LBL[i.status] || i.status)}</span></td>
       <td>${esc(i.pedido_por)}</td>
+      <td class="dias">${tempoTexto(i)}</td>
       <td>${dataBR(i.pedido_em)}</td>
       <td>${dataBR(i.destaque_desde) || '<span class="mut">—</span>'}</td>
-      <td class="dias">${tempoTexto(i)}</td>
-      <td>${i.verba ? esc(reais(i.verba)) : '<span class="mut">—</span>'}</td>
-      <td class="cmt">${nc ? "💬 " + nc : ""}</td>
+      <td>${i.valor_gasto ? esc(reais(i.valor_gasto)) : '<span class="mut">—</span>'}</td>
+      <td class="cmt">${pend ? '<span class="pend">🔔 Mensagem nova</span>' : (nc ? "💬 " + nc : "")}${aguard ? '<span class="aguard">aguardando resposta</span>' : ""}</td>
       <td>${acao}</td>
     </tr>`;
   }).join("");
@@ -391,17 +410,18 @@ function abrir(id, modo) {
           <label class="f"><span>Solicitado por</span><select name="pedido_por"><option value=""></option>${opt(solic, i.pedido_por)}</select></label>
           <label class="f"><span>Solicitado em</span><input type="date" name="pedido_em" value="${esc(i.pedido_em)}"></label>
           <label class="f"><span>Rodando desde</span><input type="date" name="destaque_desde" value="${esc(i.destaque_desde)}"></label>
-          <label class="f"><span>Verba</span><input name="verba" value="${esc(i.verba)}" placeholder="ex.: 300" inputmode="decimal"></label>
+          <label class="f"><span>Valor esperado de gasto (R$)</span><input name="verba" value="${esc(i.verba)}" placeholder="orçamento, ex.: 300" inputmode="decimal"></label>
           <label class="f"><span>Encerrado em</span><input type="date" name="encerrado_em" value="${esc(i.encerrado_em)}"></label>
           <label class="f full"><span>Observações</span><textarea name="obs" placeholder="Ex.: destacar a piscina, público de Lorena e Guará…">${esc(i.obs)}</textarea></label>
         </div>
         <div class="hint">Ao mudar o status para <b>Rodando</b>, a data de início é preenchida sozinha se estiver vazia. O mesmo vale para <b>Encerrado</b>.</div>
-        <details>
-          <summary>Resultados do tráfego</summary>
+        <details ${i.valor_gasto || i.leads || i.cliques || i.custo_lead ? "open" : ""}>
+          <summary>Dados de tráfego</summary>
           <div class="grid" style="margin-top:12px">
+            <label class="f"><span>Valor gasto / custo total (R$)</span><input name="valor_gasto" value="${esc(i.valor_gasto)}" inputmode="decimal"></label>
             <label class="f"><span>Leads</span><input name="leads" value="${esc(i.leads)}" inputmode="numeric"></label>
             <label class="f"><span>Cliques</span><input name="cliques" value="${esc(i.cliques)}" inputmode="numeric"></label>
-            <label class="f"><span>Custo por lead</span><input name="custo_lead" value="${esc(i.custo_lead)}" inputmode="decimal"></label>
+            <label class="f"><span>Custo por lead (R$)</span><input name="custo_lead" value="${esc(i.custo_lead)}" inputmode="decimal"></label>
           </div>
         </details>
       </form>`;
@@ -410,20 +430,17 @@ function abrir(id, modo) {
 
   $("#dFoot").innerHTML = novo
     ? `<div class="sp"></div><button class="btn sec" id="bCanc">Cancelar</button><button class="btn" id="bSalvar">${abertoModo === "novo" ? "Colocar para rodar" : "Enviar solicitação"}</button>`
-    : i.excluido
-      ? `<button class="btn sec" id="bRest">Restaurar</button><div class="sp"></div><button class="btn sec" id="bCanc">Fechar</button>`
-      : `${i.status === "Encerrado" ? '<button class="btn dan" id="bExc">Excluir</button>' : '<button class="btn dan" id="bEnc">Encerrar</button>'}${i.status === "Em destaque" ? '<button class="btn sec" id="bPausa">⏸ Pausar</button>' : i.status === "Pausado" ? '<button class="btn sec" id="bRetoma">▶ Retomar</button>' : ""}<div class="sp"></div><button class="btn sec" id="bCanc">Fechar</button><button class="btn" id="bSalvar">Salvar</button>`;
+    : `${i.status === "Encerrado" ? "" : '<button class="btn dan" id="bEnc">Encerrar</button>'}${i.status === "Em destaque" ? '<button class="btn sec" id="bPausa">⏸ Pausar</button>' : i.status === "Pausado" ? '<button class="btn sec" id="bRetoma">▶ Retomar</button>' : ""}<div class="sp"></div><button class="btn sec" id="bCanc">Fechar</button><button class="btn" id="bSalvar">Salvar</button>`;
 
   $("#bCanc").onclick = fechar;
   if ($("#bSalvar")) $("#bSalvar").onclick = () => salvar();
   if ($("#bEnc")) $("#bEnc").onclick = () => { if (confirm("Encerrar este anúncio? Ele vai para a aba Encerrados, com o histórico.")) mudarStatus("Encerrado", "encerrado"); };
   if ($("#bPausa")) $("#bPausa").onclick = () => mudarStatus("Pausado", "pausado");
   if ($("#bRetoma")) $("#bRetoma").onclick = () => mudarStatus("Em destaque", "rodando");
-  if ($("#bExc")) $("#bExc").onclick = () => mudarLixeira("excluir");
-  if ($("#bRest")) $("#bRest").onclick = () => mudarLixeira("restaurar");
   $("#frm").onsubmit = e => { e.preventDefault(); salvar(); };
 
   renderExtras();
+  if (!novo) marcarLido(id);
   $("#ov").classList.add("on"); $("#dr").classList.add("on"); $("#dr").setAttribute("aria-hidden", "false");
   setTimeout(() => (novo ? $("#frm [name=codigo]") : null)?.focus(), 230);
 }
@@ -441,18 +458,65 @@ function renderExtras() {
     <div class="newc">
       <div class="col">
         <select id="cmAutor"><option value="">Comentando como…</option>${opt(PESSOAS, aut)}</select>
-        <textarea id="novoCm" placeholder="Escreva uma mensagem (ex.: pausar na sexta, subir verba…)"></textarea>
+        <textarea id="novoCm" placeholder="Escreva uma mensagem (ex.: pausar na sexta, subir o valor esperado…)"></textarea>
       </div>
       <button class="btn" id="bCm">Enviar</button>
     </div>
-    <details><summary>Histórico de alterações (${hs.length})</summary>
-      <div style="margin-top:8px">${hs.map(h => `<div class="hist"><b>${esc(h.autor)}</b> · ${dataHoraBR(h.criado_em)} · ${esc(h.acao)}${h.detalhe ? "<br>" + esc(h.detalhe) : ""}</div>`).join("") || '<div class="mut">Sem registros.</div>'}</div>
+    <details><summary>Histórico (${hs.length})</summary>
+      <div style="margin-top:8px">${hs.map(h => { const l = histLinhas(h); return `<div class="hist"><b>${esc(h.autor && h.autor !== "—" ? h.autor : "Alguém")}</b> · <span class="mut">${dataHoraBR(h.criado_em)}</span><ul>${l.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>`; }).join("") || '<div class="mut">Sem registros.</div>'}</div>
     </details>`;
   $("#novoCm").value = rascunho;
   const box = $("#cms"); box.scrollTop = box.scrollHeight;
   $("#cmAutor").onchange = e => localStorage.setItem("nexon_eu", e.target.value);
   $("#bCm").onclick = comentar;
   $("#novoCm").onkeydown = e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) comentar(); };
+}
+
+const HIST_ROT = { "Verba": "Valor esperado", "Pedido por": "Solicitado por", "Pedido em": "Solicitado em", "Destaque desde": "Rodando desde" };
+const HIST_DINHEIRO = ["Valor esperado", "Verba", "Valor gasto", "Custo por lead"];
+const HIST_DATA = ["Solicitado em", "Pedido em", "Rodando desde", "Destaque desde", "Encerrado em"];
+function histLinhas(h) {
+  if (h.acao === "Criou") return ["Criou o pedido"];
+  if (h.acao === "Moveu para a lixeira") return ["Excluiu o imóvel"];
+  if (h.acao === "Restaurou da lixeira") return ["Restaurou o imóvel"];
+  if (h.acao !== "Editou") return [h.acao + (h.detalhe ? ": " + h.detalhe : "")];
+  const out = [];
+  (h.detalhe || "").split(" | ").forEach(p => {
+    const m = p.match(/^(.+?): "(.*)" → "(.*)"$/);
+    if (!m) { if (p) out.push(p); return; }
+    let [, campo, de, para] = m;
+    campo = HIST_ROT[campo] || campo;
+    if (campo === "Status") {
+      const nv = LBL[para] || para;
+      out.push(para === "Em destaque" ? "Colocou para rodar" : para === "Pausado" ? "Pausou" : para === "Encerrado" ? "Encerrou o anúncio" : "Voltou para " + nv);
+      return;
+    }
+    if (campo === "Observações") { out.push("Alterou as observações"); return; }
+    const f = v => v === "—" ? "" : HIST_DINHEIRO.includes(campo) ? reais(v) : HIST_DATA.includes(campo) ? dataBR(v) : v;
+    const a = f(de), b = f(para);
+    out.push(!a ? `Preencheu ${campo}: ${b}` : !b ? `Limpou ${campo} (era ${a})` : `Mudou ${campo} de ${a} para ${b}`);
+  });
+  return out.length ? out : ["Editou"];
+}
+
+/* ---------- conversa pendente + identificação ---------- */
+function marcarLido(id) {
+  const i = DB.imoveis.find(x => x.id === id);
+  if (!i || !pendenteParaMim(i)) return;
+  const lado = meuLado();
+  i.conversa_pendente = "";
+  render();
+  enviar({ action: "lido", id, lado }).catch(() => {});
+}
+function pedirIdentidade() {
+  if ($("#quem")) return;
+  const d = document.createElement("div"); d.className = "quem"; d.id = "quem";
+  d.innerHTML = `<div><h3>Quem é você?</h3><p>Assim o histórico e os avisos de conversa ficam certos. Fica salvo neste navegador.</p>${PESSOAS.map(p => `<button class="btn" data-p="${esc(p)}">${esc(p)}</button>`).join("")}</div>`;
+  d.onclick = e => {
+    const b = e.target.closest("[data-p]"); if (!b) return;
+    localStorage.setItem("nexon_eu", b.dataset.p); d.remove(); render(); if (abertoId) renderExtras();
+  };
+  document.body.appendChild(d);
 }
 
 function fechar() {
@@ -547,7 +611,7 @@ function init() {
   $("#thead").onclick = e => {
     const th = e.target.closest("th"); if (!th) return;
     const k = th.dataset.k; if (k === "link" || k === "acao") return;
-    ordem = { col: k, dir: ordem.col === k ? -ordem.dir : (["dias", "verba", "coment", "pedido_em", "destaque_desde"].includes(k) ? -1 : 1) };
+    ordem = { col: k, dir: ordem.col === k ? -ordem.dir : (["dias", "valor_gasto", "coment", "pedido_em", "destaque_desde"].includes(k) ? -1 : 1) };
     render();
   };
   $("#tbody").onclick = e => {
@@ -558,6 +622,7 @@ function init() {
     if (e.target.closest("a")) return;
     const tr = e.target.closest("tr.row"); if (tr) abrir(tr.dataset.id);
   };
+  $("#trocar").onclick = () => { localStorage.removeItem("nexon_eu"); render(); pedirIdentidade(); };
   $("#ov").onclick = fechar;
   $("#dFechar").onclick = fechar;
   document.addEventListener("keydown", e => { if (e.key === "Escape") fechar(); });
