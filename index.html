@@ -142,7 +142,7 @@ tr.row.exr td{opacity:.7}
       <option>Locação</option>
     </select>
     <div class="sp"></div>
-    <button class="btn" id="bNovo">+ Novo imóvel</button>
+    <button class="btn sec" id="bSolic">Solicitar imóvel</button><button class="btn" id="bNovo">+ Novo imóvel</button>
   </div>
   <div class="aviso" id="aviso" style="display:none"></div>
   <div class="tbl"><table>
@@ -162,7 +162,7 @@ tr.row.exr td{opacity:.7}
 <script>
 /* ===== CONFIGURAÇÃO ===== */
 const API_URL = "https://script.google.com/macros/s/AKfycbx30l6yWE_zCAQdu4PGHDJYjYLwefxu47Cihy0zYynsBoh-n16wCGSuTqLWKUQrnSia/exec";
-const SOLICITANTES = ["Pedro", "Vagner"];
+const SOLICITANTES = ["Pedro", "Vagner", "Marketing"];
 const PESSOAS = ["Pedro", "Vagner", "Marketing"];
 /* ======================== */
 
@@ -189,7 +189,7 @@ const api = () => API_URL || localStorage.getItem("nexon_api") || "";
 let DB = { imoveis: [], comentarios: [], historico: [] };
 let filtro = { q: "", tipo: "", aba: null };
 let ordem = { col: "dias", dir: -1 };
-let abertoId = null;
+let abertoId = null, abertoModo = "solicitar";
 
 const COLS = [
   ["codigo", "Código"], ["link", "Site"], ["tipo", "Tipo"], ["status", "Status"],
@@ -354,12 +354,13 @@ async function restaurarLinha(id) {
 }
 
 /* ---------- painel do imóvel ---------- */
-function abrir(id) {
+function abrir(id, modo) {
   const novo = !id;
   const i = novo ? { codigo: "", link: "", tipo: "Venda", obs: "" } : DB.imoveis.find(x => x.id === id);
   if (!i) return;
   abertoId = id || null;
-  $("#dTitulo").textContent = novo ? "Novo imóvel" : "Imóvel " + i.codigo;
+  abertoModo = modo || "solicitar";
+  $("#dTitulo").textContent = novo ? (abertoModo === "novo" ? "Novo imóvel" : "Solicitar imóvel") : "Imóvel " + i.codigo;
 
   let form;
   if (novo) {
@@ -369,10 +370,12 @@ function abrir(id) {
           <label class="f"><span>Código do imóvel *</span><input name="codigo" required></label>
           <label class="f"><span>Tipo</span><select name="tipo">${opt(["Venda", "Locação"], "Venda")}</select></label>
           <label class="f full"><span>Link da página no site</span><input name="link" placeholder="https://www.nexonimoveis.com.br/..."></label>
-          <label class="f full"><span>Solicitado por *</span><select name="pedido_por" required><option value="">Selecione…</option>${opt(SOLICITANTES, "")}</select></label>
+          ${abertoModo === "novo"
+            ? `<label class="f full"><span>Quem pediu (opcional)</span><select name="pedido_por"><option value="">—</option>${opt(SOLICITANTES, "")}</select></label>`
+            : `<label class="f full"><span>Solicitado por *</span><select name="pedido_por" required><option value="">Selecione…</option>${opt(SOLICITANTES, "")}</select></label>`}
           <label class="f full"><span>Observações</span><textarea name="obs" placeholder="Ex.: destacar a piscina, público de Lorena e Guará…"></textarea></label>
         </div>
-        <div class="hint"><b>Enviar solicitação</b>: o imóvel entra em <b>Solicitado</b> e o marketing coloca para rodar. <b>Já está rodando</b>: entra direto em <b>Rodando</b>, sem passar pela solicitação (use quando o pedido veio por outro meio, como WhatsApp).</div>
+        <div class="hint">${abertoModo === "novo" ? "O imóvel entra direto em <b>Rodando</b>, e a data de início é registrada sozinha." : "O imóvel entra em <b>Solicitado</b>. Quando o tráfego colocar para rodar, a data de início é registrada sozinha."}</div>
       </form>`;
   } else {
     const solic = SOLICITANTES.includes(i.pedido_por) || !i.pedido_por ? SOLICITANTES : [...SOLICITANTES, i.pedido_por];
@@ -406,19 +409,19 @@ function abrir(id) {
   $("#dBody").innerHTML = form + `<div id="extras"></div>`;
 
   $("#dFoot").innerHTML = novo
-    ? `<div class="sp"></div><button class="btn sec" id="bCanc">Cancelar</button><button class="btn sec" id="bSalvar">Enviar solicitação</button><button class="btn ok" id="bDireto">Já está rodando</button>`
+    ? `<div class="sp"></div><button class="btn sec" id="bCanc">Cancelar</button><button class="btn" id="bSalvar">${abertoModo === "novo" ? "Colocar para rodar" : "Enviar solicitação"}</button>`
     : i.excluido
       ? `<button class="btn sec" id="bRest">Restaurar</button><div class="sp"></div><button class="btn sec" id="bCanc">Fechar</button>`
-      : `<button class="btn dan" id="bExc">Excluir</button>${i.status === "Em destaque" ? '<button class="btn sec" id="bPausa">⏸ Pausar</button>' : i.status === "Pausado" ? '<button class="btn sec" id="bRetoma">▶ Retomar</button>' : ""}<div class="sp"></div><button class="btn sec" id="bCanc">Fechar</button><button class="btn" id="bSalvar">Salvar</button>`;
+      : `${i.status === "Encerrado" ? '<button class="btn dan" id="bExc">Excluir</button>' : '<button class="btn dan" id="bEnc">Encerrar</button>'}${i.status === "Em destaque" ? '<button class="btn sec" id="bPausa">⏸ Pausar</button>' : i.status === "Pausado" ? '<button class="btn sec" id="bRetoma">▶ Retomar</button>' : ""}<div class="sp"></div><button class="btn sec" id="bCanc">Fechar</button><button class="btn" id="bSalvar">Salvar</button>`;
 
   $("#bCanc").onclick = fechar;
-  if ($("#bSalvar")) $("#bSalvar").onclick = () => salvar(false);
-  if ($("#bDireto")) $("#bDireto").onclick = () => salvar(true);
+  if ($("#bSalvar")) $("#bSalvar").onclick = () => salvar();
+  if ($("#bEnc")) $("#bEnc").onclick = () => { if (confirm("Encerrar este anúncio? Ele vai para a aba Encerrados, com o histórico.")) mudarStatus("Encerrado", "encerrado"); };
   if ($("#bPausa")) $("#bPausa").onclick = () => mudarStatus("Pausado", "pausado");
   if ($("#bRetoma")) $("#bRetoma").onclick = () => mudarStatus("Em destaque", "rodando");
   if ($("#bExc")) $("#bExc").onclick = () => mudarLixeira("excluir");
   if ($("#bRest")) $("#bRest").onclick = () => mudarLixeira("restaurar");
-  $("#frm").onsubmit = e => { e.preventDefault(); salvar(false); };
+  $("#frm").onsubmit = e => { e.preventDefault(); salvar(); };
 
   renderExtras();
   $("#ov").classList.add("on"); $("#dr").classList.add("on"); $("#dr").setAttribute("aria-hidden", "false");
@@ -457,7 +460,8 @@ function fechar() {
   $("#ov").classList.remove("on"); $("#dr").classList.remove("on"); $("#dr").setAttribute("aria-hidden", "true");
 }
 
-async function salvar(direto) {
+async function salvar() {
+  const direto = abertoModo === "novo" && !abertoId;
   const f = $("#frm"); if (!f.reportValidity()) return;
   const novo = !abertoId;
   const item = Object.fromEntries(new FormData(f).entries());
@@ -465,11 +469,11 @@ async function salvar(direto) {
   if (item.link) item.link = linkSeguro(item.link);
   if (novo) { item.status = direto ? "Em destaque" : "Solicitado"; item.pedido_em = hoje(); }
   item.id = abertoId || "";
-  const b = $(direto ? "#bDireto" : "#bSalvar"), txt0 = b.textContent;
+  const b = $("#bSalvar"), txt0 = b.textContent;
   document.querySelectorAll("#dFoot .btn").forEach(x => x.disabled = true); b.textContent = "Salvando…";
   try {
-    await enviar({ action: "salvar", item, autor: novo ? item.pedido_por : quem() });
-    toast(novo ? (direto ? "Imóvel já está rodando" : "Solicitação enviada") : "Alterações salvas");
+    await enviar({ action: "salvar", item, autor: novo ? (item.pedido_por || quem() || "Tráfego") : quem() });
+    toast(novo ? (direto ? "Imóvel está rodando" : "Solicitação enviada") : "Alterações salvas");
     if (novo) { const a = direto ? "rodando" : "analise"; filtro.aba = a; ordem = ordemPadrao(a); }
     fechar(); await carregar();
   } catch (e) { toast("Erro: " + e.message); }
@@ -485,7 +489,7 @@ async function mudarStatus(status, aba) {
   document.querySelectorAll("#dFoot .btn").forEach(x => x.disabled = true);
   try {
     await enviar({ action: "salvar", item, autor: quem() });
-    toast(status === "Pausado" ? "Imóvel pausado" : "Imóvel rodando de novo");
+    toast(status === "Pausado" ? "Imóvel pausado" : status === "Encerrado" ? "Anúncio encerrado" : "Imóvel rodando de novo");
     filtro.aba = aba; ordem = ordemPadrao(aba);
     fechar(); await carregar();
   } catch (e) { toast("Erro: " + e.message); document.querySelectorAll("#dFoot .btn").forEach(x => x.disabled = false); }
@@ -534,7 +538,8 @@ function init() {
 
   $("#q").oninput = e => { filtro.q = e.target.value; render(); };
   $("#fTipo").onchange = e => { filtro.tipo = e.target.value; render(); };
-  $("#bNovo").onclick = () => abrir(null);
+  $("#bNovo").onclick = () => abrir(null, "novo");
+  $("#bSolic").onclick = () => abrir(null, "solicitar");
   $("#tabs").onclick = e => {
     const b = e.target.closest(".tab"); if (!b) return;
     filtro.aba = b.dataset.a; ordem = ordemPadrao(filtro.aba); render();
