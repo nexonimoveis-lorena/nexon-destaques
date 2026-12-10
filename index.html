@@ -59,6 +59,9 @@ tr.row:hover td{background:#f6f9ff;cursor:pointer}
 .tipo{font-size:12px;font-weight:700;padding:3px 8px;border-radius:6px;border:1px solid var(--line);color:var(--navy2)}
 .lk{display:inline-block;padding:5px 11px;border-radius:6px;background:var(--navy);color:#fff;text-decoration:none;font-size:12px;font-weight:600}
 .lk:hover{background:var(--blue)}
+.mat{display:inline-block;margin-top:5px;padding:4px 10px;border-radius:6px;border:1px solid #c9d6ea;background:#fff;color:var(--navy);text-decoration:none;font-size:12px;font-weight:600;cursor:pointer}
+.mat:hover{background:#eef4ff;border-color:var(--blue)}
+.mat.vz{color:var(--mut);font-weight:500;border-style:dashed}
 .mut{color:var(--mut)}
 .dias b{font-size:15px}
 .cmt{font-size:12px;color:var(--mut)}
@@ -238,7 +241,7 @@ const PEDIDOS = { valor: "💰 Baixou o valor", excluir: "🗑 Remover destaque"
 const WHATS = { trafego: "", imobiliaria: "5512996836634" };
 const SITE_URL = "https://destaques.nexonimoveiscontrole.com.br/";
 const MOTIVOS = ["Vendeu", "Alugou", "Proprietário desistiu", "Outro motivo"];
-const CAMPOS = ["codigo", "link", "tipo", "status", "pedido_por", "pedido_em", "destaque_desde", "encerrado_em", "verba", "valor_gasto", "leads", "cliques", "custo_lead", "obs", "motivo_encerramento"];
+const CAMPOS = ["codigo", "link", "tipo", "status", "pedido_por", "pedido_em", "destaque_desde", "encerrado_em", "verba", "valor_gasto", "leads", "cliques", "custo_lead", "obs", "motivo_encerramento", "material"];
 
 const $ = s => document.querySelector(s);
 const api = () => API_URL || localStorage.getItem("nexon_api") || "";
@@ -439,7 +442,7 @@ function render() {
     return;
   }
   $("#tbody").innerHTML = lista.map(i => {
-    const lk = linkSeguro(i.link);
+    const lk = linkSeguro(i.link), mt = linkSeguro(i.material);
     const nc = nComent(i.id);
     const pend = pendenteParaMim(i);
     const um = pend ? ultimaPendente(i.id) : null;
@@ -449,7 +452,7 @@ function render() {
     const acao = i.status === "Solicitado" ? `<button class="btn sm go">▶ Colocar para rodar</button>` : "";
     return `<tr class="row ${pend ? "tem-pend" : ""}" data-id="${esc(i.id)}">
       <td class="code">${esc(i.codigo)}</td>
-      <td>${lk ? `<a class="lk" href="${esc(lk)}" target="_blank" rel="noopener">Ver no site ↗</a>` : '<span class="mut">Sem link</span>'}</td>
+      <td>${lk ? `<a class="lk" href="${esc(lk)}" target="_blank" rel="noopener">Ver no site ↗</a>` : '<span class="mut">Sem link</span>'}<br>${mt ? `<a class="mat" href="${esc(mt)}" target="_blank" rel="noopener">📁 Material ↗</a>` : `<a class="mat vz" href="#" data-mat="1">＋ Material</a>`}</td>
       <td>${i.tipo ? `<span class="tipo">${esc(i.tipo)}</span>` : ""}</td>
       <td><span class="badge s${sIdx(i.status)}">${esc(LBL[i.status] || i.status)}</span>${pa ? `<span class="aguard" style="color:#b4540f;font-weight:600">Pedido aberto: ${esc(PEDIDOS[pa.tipo])}</span>` : ""}${i.status === "Encerrado" && i.motivo_encerramento ? `<span class="motivo">${esc(i.motivo_encerramento)}</span>` : ""}</td>
       <td>${esc(i.pedido_por)}</td>
@@ -505,6 +508,7 @@ function abrir(id, modo) {
           <label class="f"><span>Código do imóvel *</span><input name="codigo" required></label>
           <label class="f"><span>Tipo</span><select name="tipo">${opt(["Venda", "Locação", "Venda e locação"], "Venda")}</select></label>
           <label class="f full"><span>Link da página no site</span><input name="link" placeholder="https://www.nexonimoveis.com.br/..."></label>
+          <label class="f full"><span>Material (link do Drive: fotos, vídeos…)</span><input name="material" placeholder="https://drive.google.com/..."></label>
           ${abertoModo === "novo"
             ? `<label class="f full"><span>Quem pediu (opcional)</span><select name="pedido_por"><option value="">—</option>${opt(SOLICITANTES, "")}</select></label>`
             : `<p class="f full" style="margin:0;font-size:13px;color:var(--mut)">Solicitado por <b id="quemSol" style="color:var(--ink,#0b1f3a)">${esc(quem() || "—")}</b> <a href="#" id="trocaEu" style="margin-left:6px">não é você?</a></p>`}
@@ -523,6 +527,7 @@ function abrir(id, modo) {
           <label class="f"><span>Código do imóvel *</span><input name="codigo" value="${esc(i.codigo)}" required></label>
           <label class="f"><span>Tipo</span><select name="tipo">${opt(["Venda", "Locação", "Venda e locação"], i.tipo)}</select></label>
           <label class="f full"><span>Link da página no site</span><input name="link" value="${esc(i.link)}" placeholder="https://www.nexonimoveis.com.br/..."></label>
+          <label class="f full"><span>Material (link do Drive: fotos, vídeos…)</span><input name="material" value="${esc(i.material || "")}" placeholder="https://drive.google.com/..."></label>
           ${emAnalise ? "" : `<label class="f"><span>Status</span><select name="status">${opt([["Solicitado", "Solicitado"], ["Em destaque", "Rodando"], ["Pausado", "Pausado"], ["Encerrado", "Encerrado"]], atual)}</select></label>`}
           <label class="f"><span>Solicitado por</span><select name="pedido_por"><option value=""></option>${opt(solic, i.pedido_por)}</select></label>
           <label class="f"><span>Solicitado em</span><input type="date" name="pedido_em" value="${esc(i.pedido_em)}"></label>
@@ -703,6 +708,7 @@ const custoAuto = (g, l) => { const a = numero(g), b = numero(l); return a > 0 &
 function coletarMudancas(f) {
   const item = Object.fromEntries(new FormData(f).entries());
   if (item.link) item.link = linkSeguro(item.link);
+  if (item.material) item.material = linkSeguro(item.material);
   const orig = DB.imoveis.find(x => x.id === abertoId) || {};
   if ("custo_lead" in item && (!item.custo_lead || item.custo_lead === custoAuto(orig.valor_gasto, orig.leads))) item.custo_lead = custoAuto(item.valor_gasto, item.leads);
   const dif = {};
@@ -715,10 +721,12 @@ async function salvar() {
   const f = $("#frm"); if (!f.reportValidity()) return;
   const novo = !abertoId;
   if (new FormData(f).get("link") && !linkSeguro(new FormData(f).get("link"))) { toast("Link inválido"); return; }
+  if (new FormData(f).get("material") && !linkSeguro(new FormData(f).get("material"))) { toast("Link do material inválido"); return; }
   let item;
   if (novo) {
     item = Object.fromEntries(new FormData(f).entries());
     if (item.link) item.link = linkSeguro(item.link);
+    if (item.material) item.material = linkSeguro(item.material);
     if (!direto) item.pedido_por = quem();
     item.status = direto ? "Em destaque" : "Solicitado"; item.pedido_em = hoje(); item.id = "";
   } else {
@@ -850,6 +858,8 @@ function init() {
     if (go) { go.disabled = true; go.textContent = "Salvando…"; rodar(go.closest("tr").dataset.id); return; }
     const rs = e.target.closest(".rs");
     if (rs) { rs.disabled = true; restaurarLinha(rs.closest("tr").dataset.id); return; }
+    const vm = e.target.closest("[data-mat]");
+    if (vm) { e.preventDefault(); const t = vm.closest("tr.row"); if (t) { abrir(t.dataset.id); setTimeout(() => { const m = document.querySelector('#frm [name=material]'); if (m) m.focus(); }, 80); } return; }
     if (e.target.closest("a")) return;
     const tr = e.target.closest("tr.row"); if (tr) abrir(tr.dataset.id);
   };
