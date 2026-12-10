@@ -398,7 +398,7 @@ async function enviar(body) {
   const r = await fetch(api(), { method: "POST", body: JSON.stringify(body) });
   const j = await r.json();
   if (!j.ok) { if (erroAcesso(j.erro)) { acessoNegado(j.erro); throw new Error("Faça login de novo"); } throw new Error(j.erro); }
-  if (j.dados) pronto = { d: Object.assign({ ok: true }, j.dados), t: Date.now() };
+  if (j.dados) pronto = { d: Object.assign({ ok: true }, DB, j.dados), t: Date.now() };
   return j;
 }
 
