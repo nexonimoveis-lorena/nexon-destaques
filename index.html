@@ -380,8 +380,7 @@ async function carregar(silencioso) {
     fecharLogin();
     DB = j;
     if (!filtro.aba) {
-      const n = DB.imoveis.filter(i => !i.excluido && i.status === "Solicitado").length;
-      filtro.aba = n ? "analise" : "rodando";
+      filtro.aba = "rodando";
       ordem = ordemPadrao(filtro.aba);
     }
     render();
@@ -747,7 +746,6 @@ async function mudarStatus(status, aba, extra) {
   try {
     await enviar({ action: "salvar", item, autor: quem() });
     toast(status === "Pausado" ? "Imóvel pausado" : status === "Encerrado" ? "Anúncio encerrado" : emAnalise ? "Imóvel está rodando" : "Imóvel rodando de novo");
-    filtro.aba = aba; ordem = ordemPadrao(aba);
     fechar(); await carregar();
   } catch (e) { toast("Erro: " + e.message); document.querySelectorAll("#dFoot .btn").forEach(x => x.disabled = false); }
 }
