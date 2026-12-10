@@ -236,7 +236,7 @@ const VAZIO = {
 const PEDIDOS = { valor: "💰 Baixou o valor", excluir: "🗑 Remover destaque", fotos: "📷 Atualizar fotos", outro: "✏️ Outra alteração" };
 // WhatsApp para o botão "Avisar no WhatsApp" (só números, com 55 e DDD). Vazio = o WhatsApp deixa escolher o contato.
 const WHATS = { trafego: "", imobiliaria: "5512996836634" };
-const SITE_URL = "https://nexonimoveis-lorena.github.io/nexon-destaques/";
+const SITE_URL = "https://destaques.nexonimoveiscontrole.com.br/";
 const MOTIVOS = ["Vendeu", "Alugou", "Proprietário desistiu", "Outro motivo"];
 const CAMPOS = ["codigo", "link", "tipo", "status", "pedido_por", "pedido_em", "destaque_desde", "encerrado_em", "verba", "valor_gasto", "leads", "cliques", "custo_lead", "obs", "motivo_encerramento"];
 
@@ -332,6 +332,7 @@ const getK = () => { let v = lerCookieK(); if (!v) { try { v = localStorage.getI
 const setK = v => { gravarCookieK(v); try { v ? localStorage.setItem("nexon_k", v) : localStorage.removeItem("nexon_k"); } catch (e) {} };
 const erroAcesso = e => ["senha", "bloqueado", "sem-senha"].includes(String(e));
 let loginAberto = false;
+let pronto = null; // dados novos que o servidor já devolveu junto com a ação (evita pedir de novo)
 function mostrarLogin(msg) {
   if (loginAberto) { if (msg) document.getElementById("lgErr").textContent = msg; return; }
   loginAberto = true;
@@ -363,8 +364,9 @@ async function carregar(silencioso) {
   if (!api()) return telaConfig();
   if (!getK()) return mostrarLogin();
   try {
-    const r = await fetch(api() + "?k=" + encodeURIComponent(getK()) + "&t=" + Date.now());
-    const j = await r.json();
+    let j;
+    if (pronto && Date.now() - pronto.t < 8000) { j = pronto.d; pronto = null; }
+    else { const r = await fetch(api() + "?k=" + encodeURIComponent(getK()) + "&t=" + Date.now()); j = await r.json(); }
     if (!j.ok) { if (erroAcesso(j.erro)) return acessoNegado(j.erro); throw new Error(j.erro); }
     fecharLogin();
     DB = j;
@@ -388,6 +390,7 @@ async function enviar(body) {
   const r = await fetch(api(), { method: "POST", body: JSON.stringify(body) });
   const j = await r.json();
   if (!j.ok) { if (erroAcesso(j.erro)) { acessoNegado(j.erro); throw new Error("Faça login de novo"); } throw new Error(j.erro); }
+  if (j.dados) pronto = { d: Object.assign({ ok: true }, j.dados), t: Date.now() };
   return j;
 }
 
@@ -741,14 +744,25 @@ async function comentar(tipo) {
   }
   if (tipo === "outro" && !t) { toast("Descreva a alteração"); return; }
   if (!t && !tipo) { toast("Escreva uma mensagem"); return; }
-  document.querySelectorAll("#extras .btn, #banner .btn").forEach(x => x.disabled = true);
+  // Resposta instantânea: a mensagem aparece na hora e o servidor confirma em seguida.
+  const d = new Date(), z = n => String(n).padStart(2, "0");
+  const tmp = { id: "tmp" + Date.now(), imovel_id: abertoId, autor: quem(), texto: t, criado_em: `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`, tipo: tipo || "" };
+  const im0 = DB.imoveis.find(x => x.id === abertoId), pend0 = im0 ? im0.conversa_pendente : "";
+  const rascunho0 = $("#novoCm") ? $("#novoCm").value : "", chip0 = chipSel;
+  DB.comentarios.push(tmp);
+  if (im0) im0.conversa_pendente = meuLado() === "trafego" ? "imobiliaria" : "trafego";
+  if ($("#novoCm")) $("#novoCm").value = "";
+  chipSel = ""; renderExtras(); render();
   try {
     await enviar({ action: "comentar", id: abertoId, texto: t, tipo: tipo || "" });
-    if ($("#novoCm")) $("#novoCm").value = "";
-    chipSel = "";
     await carregar();
-  } catch (e) { toast("Erro: " + e.message); }
-  finally { document.querySelectorAll("#extras .btn, #banner .btn").forEach(x => { if (x.isConnected) x.disabled = false; }); }
+  } catch (e) {
+    toast("Erro: " + e.message);
+    DB.comentarios = DB.comentarios.filter(c => c.id !== tmp.id);
+    if (im0) im0.conversa_pendente = pend0;
+    chipSel = chip0; renderExtras(); render();
+    if ($("#novoCm")) $("#novoCm").value = rascunho0;
+  }
 }
 
 function avisarWhats() {
