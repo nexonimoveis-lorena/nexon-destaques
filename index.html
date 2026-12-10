@@ -245,7 +245,7 @@ const api = () => API_URL || localStorage.getItem("nexon_api") || "";
 let DB = { imoveis: [], comentarios: [], historico: [] };
 let filtro = { q: "", tipo: "", aba: null, pend: false };
 let ordem = { col: "dias", dir: -1 };
-let abertoId = null, abertoModo = "solicitar";
+let abertoId = null, abertoModo = "solicitar", emAnalise = false;
 
 const COLS = [
   ["codigo", "Código"], ["link", "Site"], ["tipo", "Tipo"], ["status", "Status"],
@@ -495,6 +495,7 @@ function abrir(id, modo) {
   if (!i) return;
   abertoId = id || null;
   abertoModo = modo || "solicitar";
+  emAnalise = false;
   $("#dTitulo").textContent = novo ? (abertoModo === "novo" ? "Novo imóvel" : "Solicitar imóvel") : "Imóvel " + i.codigo;
 
   let form;
@@ -516,21 +517,22 @@ function abrir(id, modo) {
     const solic = SOLICITANTES.includes(i.pedido_por) || !i.pedido_por ? SOLICITANTES : [...SOLICITANTES, i.pedido_por];
     const status = Object.keys(CLS).map(s => [s, LBL[s]]);
     const atual = LBL[i.status] ? i.status : "Solicitado";
+    emAnalise = atual === "Solicitado"; // ainda não começou a rodar: só mostra o pedido (sem dados de tráfego)
     form = `
       <form id="frm" autocomplete="off">
         <div class="grid">
           <label class="f"><span>Código do imóvel *</span><input name="codigo" value="${esc(i.codigo)}" required></label>
           <label class="f"><span>Tipo</span><select name="tipo">${opt(["Venda", "Locação", "Venda e locação"], i.tipo)}</select></label>
           <label class="f full"><span>Link da página no site</span><input name="link" value="${esc(i.link)}" placeholder="https://www.nexonimoveis.com.br/..."></label>
-          <label class="f"><span>Status</span><select name="status">${opt([["Solicitado", "Solicitado"], ["Em destaque", "Rodando"], ["Pausado", "Pausado"], ["Encerrado", "Encerrado"]], atual)}</select></label>
+          ${emAnalise ? "" : `<label class="f"><span>Status</span><select name="status">${opt([["Solicitado", "Solicitado"], ["Em destaque", "Rodando"], ["Pausado", "Pausado"], ["Encerrado", "Encerrado"]], atual)}</select></label>`}
           <label class="f"><span>Solicitado por</span><select name="pedido_por"><option value=""></option>${opt(solic, i.pedido_por)}</select></label>
           <label class="f"><span>Solicitado em</span><input type="date" name="pedido_em" value="${esc(i.pedido_em)}"></label>
-          <label class="f"><span>Rodando desde</span><input type="date" name="destaque_desde" value="${esc(i.destaque_desde)}"></label>
+          ${emAnalise ? "" : `<label class="f"><span>Rodando desde</span><input type="date" name="destaque_desde" value="${esc(i.destaque_desde)}"></label>`}
           </div>
       </form>`;
   }
   chipSel = "";
-  const trafego = novo ? "" : `
+  const trafego = (novo || emAnalise) ? (emAnalise ? `<div class="hint" style="margin-top:14px">Os dados de tráfego (valor, gasto, leads, cliques) e o encerramento aparecem depois que o imóvel estiver <b>rodando</b>.</div>` : "") : `
     <details ${i.valor_gasto || i.leads || i.cliques || i.custo_lead || i.verba || i.motivo_encerramento ? "open" : ""}>
       <summary>Dados de tráfego e encerramento</summary>
       <div class="grid" style="margin-top:12px">
@@ -550,7 +552,7 @@ function abrir(id, modo) {
 
   $("#dFoot").innerHTML = novo
     ? `<div class="sp"></div><button class="btn sec" id="bCanc">Cancelar</button><button class="btn" id="bSalvar">${abertoModo === "novo" ? "Colocar para rodar" : "Enviar solicitação"}</button>`
-    : `${i.status === "Encerrado" ? "" : '<button class="btn dan" id="bEnc">Encerrar</button>'}${i.status === "Em destaque" ? '<button class="btn sec" id="bPausa">⏸ Pausar</button>' : i.status === "Pausado" ? '<button class="btn sec" id="bRetoma">▶ Retomar</button>' : ""}<div class="sp"></div><button class="btn sec" id="bCanc">Fechar</button><button class="btn" id="bSalvar">Salvar</button>`;
+    : `${emAnalise ? '<button class="btn" id="bRoda">▶ Colocar para rodar</button>' : i.status === "Encerrado" ? "" : '<button class="btn dan" id="bEnc">Encerrar</button>'}${i.status === "Em destaque" ? '<button class="btn sec" id="bPausa">⏸ Pausar</button>' : i.status === "Pausado" ? '<button class="btn sec" id="bRetoma">▶ Retomar</button>' : ""}<div class="sp"></div><button class="btn sec" id="bCanc">Fechar</button><button class="btn" id="bSalvar">Salvar</button>`;
 
   $("#bCanc").onclick = fechar;
   if ($("#bSalvar")) $("#bSalvar").onclick = () => salvar();
@@ -558,6 +560,7 @@ function abrir(id, modo) {
   if ($("#bExcl")) $("#bExcl").onclick = () => mudarLixeira("excluir");
   if ($("#bPausa")) $("#bPausa").onclick = () => mudarStatus("Pausado", "pausado");
   if ($("#bRetoma")) $("#bRetoma").onclick = () => mudarStatus("Em destaque", "rodando");
+  if ($("#bRoda")) $("#bRoda").onclick = () => mudarStatus("Em destaque", "rodando");
   $("#frm").onsubmit = e => { e.preventDefault(); salvar(); };
   if ($("#trocaEu")) $("#trocaEu").onclick = e => { e.preventDefault(); pedirIdentidade(); };
   if (novo && abertoModo !== "novo" && !quem()) pedirIdentidade();
@@ -742,7 +745,7 @@ async function mudarStatus(status, aba, extra) {
   document.querySelectorAll("#dFoot .btn").forEach(x => x.disabled = true);
   try {
     await enviar({ action: "salvar", item, autor: quem() });
-    toast(status === "Pausado" ? "Imóvel pausado" : status === "Encerrado" ? "Anúncio encerrado" : "Imóvel rodando de novo");
+    toast(status === "Pausado" ? "Imóvel pausado" : status === "Encerrado" ? "Anúncio encerrado" : emAnalise ? "Imóvel está rodando" : "Imóvel rodando de novo");
     filtro.aba = aba; ordem = ordemPadrao(aba);
     fechar(); await carregar();
   } catch (e) { toast("Erro: " + e.message); document.querySelectorAll("#dFoot .btn").forEach(x => x.disabled = false); }
