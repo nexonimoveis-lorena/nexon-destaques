@@ -532,7 +532,7 @@ function abrir(id, modo) {
       </form>`;
   }
   chipSel = "";
-  const trafego = (novo || emAnalise) ? (emAnalise ? `<div class="hint" style="margin-top:14px">Os dados de tráfego (valor, gasto, leads, cliques) e o encerramento aparecem depois que o imóvel estiver <b>rodando</b>.</div>` : "") : `
+  const trafego = (novo || emAnalise) ? "" : `
     <details ${i.valor_gasto || i.leads || i.cliques || i.custo_lead || i.verba || i.motivo_encerramento ? "open" : ""}>
       <summary>Dados de tráfego e encerramento</summary>
       <div class="grid" style="margin-top:12px">
@@ -578,6 +578,7 @@ function bolha(c, eu) {
 }
 function renderExtras() {
   const el = $("#extras"); if (!el) return;
+  if (emAnalise) { el.innerHTML = ""; $("#banner").innerHTML = ""; $("#histBox").innerHTML = ""; return; } // Solicitado: só o pedido e as observações
   if (!abertoId) { el.innerHTML = ""; $("#banner").innerHTML = ""; $("#histBox").innerHTML = ""; return; }
   const im = DB.imoveis.find(x => x.id === abertoId);
   const cms = msgsDe(abertoId);
