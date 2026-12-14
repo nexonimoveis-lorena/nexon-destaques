@@ -295,9 +295,12 @@ a.card:hover{box-shadow:0 16px 32px -12px rgba(47,111,222,.28)}
 </aside>
 <div class="toast" id="toast"></div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 /* ===== CONFIGURAÇÃO ===== */
-const API_URL = "https://script.google.com/macros/s/AKfycbx30l6yWE_zCAQdu4PGHDJYjYLwefxu47Cihy0zYynsBoh-n16wCGSuTqLWKUQrnSia/exec";
+const SUPABASE_URL = "https://fkxpjuruaizooepyfnqz.supabase.co";
+const SUPABASE_KEY = "sb_publishable_Tg-PvYFh6JeiO7bGoNlnGA_ZDIipWwl"; // chave pública: a proteção está nas regras (RLS) do banco
+const EQUIPE_EMAIL = "nexonimoveis@gmail.com"; // login compartilhado da equipe; a tela pede só a senha
 const SOLICITANTES = ["Pedro", "Vagner", "Marketing", "Atendimento"];
 const PESSOAS = ["Pedro", "Vagner", "Marketing", "Atendimento", "Advanced"];
 /* ======================== */
@@ -325,7 +328,7 @@ const MOTIVOS = ["Vendeu", "Alugou", "Proprietário desistiu", "Outro motivo"];
 const CAMPOS = ["codigo", "link", "tipo", "status", "pedido_por", "pedido_em", "destaque_desde", "encerrado_em", "verba", "valor_gasto", "leads", "cliques", "custo_lead", "obs", "motivo_encerramento", "material"];
 
 const $ = s => document.querySelector(s);
-const api = () => API_URL || localStorage.getItem("nexon_api") || "";
+const api = () => SUPABASE_URL;
 let DB = { imoveis: [], comentarios: [], historico: [] };
 let filtro = { q: "", tipo: "", aba: null, pend: false };
 let ordem = { col: "dias", dir: -1 };
@@ -451,18 +454,62 @@ function acessoNegado(e) {
   if (e === "senha") setK("");
   mostrarLogin(e === "senha" ? "Senha incorreta." : e === "bloqueado" ? "Muitas tentativas. Aguarde 10 minutos." : "Senha ainda não configurada no servidor.");
 }
-function sair() { setK(""); location.reload(); }
+async function sair() { setK(""); try { await sb.auth.signOut(); } catch (e) {} location.reload(); }
+
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
+const TZ = "America/Sao_Paulo";
+const LABELS = { codigo: "Código", link: "Link", tipo: "Tipo", status: "Status", pedido_por: "Pedido por", pedido_em: "Pedido em", destaque_desde: "Destaque desde", encerrado_em: "Encerrado em", verba: "Valor esperado", valor_gasto: "Valor gasto", leads: "Leads", cliques: "Cliques", custo_lead: "Custo por lead", obs: "Observações", motivo_encerramento: "Motivo do encerramento", material: "Material" };
+const TIPOS_MSG = ["", "valor", "excluir", "fotos", "outro", "feito"];
+const fmt = (o) => new Intl.DateTimeFormat("sv-SE", Object.assign({ timeZone: TZ }, o)).format(new Date());
+const agora = () => fmt({ year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).replace("T", " ");
+const novoId = () => (crypto.randomUUID ? crypto.randomUUID() : "id" + Date.now() + Math.random().toString(16).slice(2));
+
+async function garantirSessao() {
+  const { data } = await sb.auth.getSession();
+  if (data && data.session) return;
+  const k = getK();
+  if (!k) throw new Error("senha-vazia");
+  const { error } = await sb.auth.signInWithPassword({ email: EQUIPE_EMAIL, password: k });
+  if (error) throw new Error(/invalid|credential|password/i.test(error.message) ? "senha" : error.message);
+}
+function falhaDeSessao(e) {
+  const m = String((e && e.message) || e);
+  if (m === "senha-vazia") { mostrarLogin(); return true; }
+  if (m === "senha") { acessoNegado("senha"); return true; }
+  return false;
+}
+async function ler(tabela, ordem) {
+  let q = sb.from(tabela).select("*");
+  if (ordem) q = q.order(ordem, { ascending: false });
+  const { data, error } = await q.limit(5000);
+  if (error) throw error;
+  return data || [];
+}
+
+let rt = null;
+function iniciarRealtime() {
+  if (rt) return;
+  let t = null;
+  const sinal = () => { clearTimeout(t); t = setTimeout(() => { if (!document.hidden) carregar(true); }, 400); };
+  rt = sb.channel("destaques")
+    .on("postgres_changes", { event: "*", schema: "public", table: "imoveis" }, sinal)
+    .on("postgres_changes", { event: "*", schema: "public", table: "comentarios" }, sinal)
+    .subscribe();
+}
 
 async function carregar(silencioso) {
-  if (!api()) return telaConfig();
-  if (!getK()) return mostrarLogin();
   try {
-    let j;
-    if (pronto && Date.now() - pronto.t < 8000) { j = pronto.d; pronto = null; }
-    else { const r = await fetch(api() + "?k=" + encodeURIComponent(getK()) + "&t=" + Date.now()); j = await r.json(); }
-    if (!j.ok) { if (erroAcesso(j.erro)) return acessoNegado(j.erro); throw new Error(j.erro); }
+    await garantirSessao();
+  } catch (e) {
+    if (falhaDeSessao(e)) return;
+    $("#sync").textContent = "Sem conexão";
+    if (!silencioso) toast("Erro ao carregar: " + e.message);
+    return;
+  }
+  try {
+    const [imoveis, comentarios, historico] = await Promise.all([ler("imoveis"), ler("comentarios"), ler("historico", "criado_em")]);
     fecharLogin();
-    DB = j;
+    DB = { ok: true, imoveis, comentarios, historico };
     if (!filtro.aba) {
       filtro.aba = "rodando";
       ordem = ordemPadrao(filtro.aba);
@@ -471,19 +518,112 @@ async function carregar(silencioso) {
     if (abertoId) renderExtras();
     if (!quem()) pedirIdentidade();
     $("#sync").textContent = "Atualizado às " + new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+    iniciarRealtime();
   } catch (e) {
+    if (e && (e.status === 401 || /jwt|token/i.test(String(e.message)))) { try { await sb.auth.signOut(); } catch (x) {} acessoNegado("senha"); return; }
     $("#sync").textContent = "Sem conexão";
-    if (!silencioso) toast("Erro ao carregar: " + e.message);
+    if (!silencioso) toast("Erro ao carregar: " + ((e && e.message) || e));
   }
 }
+
+async function log(imovelId, autor, acao, detalhe) {
+  const { error } = await sb.from("historico").insert({ id: novoId(), imovel_id: imovelId, autor, acao, detalhe: detalhe || "", criado_em: agora() });
+  if (error) throw error;
+}
+
+async function salvarImovel(item, autor) {
+  const campos = Object.keys(LABELS);
+  const enviados = {};
+  campos.forEach(k => { if (Object.prototype.hasOwnProperty.call(item, k)) enviados[k] = item[k] == null ? "" : String(item[k]).trim(); });
+  let atual = null;
+  if (item.id) {
+    const r = await sb.from("imoveis").select("*").eq("id", item.id).maybeSingle();
+    if (r.error) throw r.error;
+    atual = r.data;
+  }
+  if ((!atual || "codigo" in enviados) && !enviados.codigo) throw new Error("Informe o código do imóvel");
+
+  if (!atual) {
+    const vazio = {}; campos.forEach(k => { vazio[k] = ""; });
+    const novo = Object.assign(vazio, enviados, { id: novoId(), excluido: "", conversa_pendente: "", atualizado_em: agora(), atualizado_por: autor });
+    if (!novo.status) novo.status = "Solicitado";
+    if (!novo.pedido_em) novo.pedido_em = hoje();
+    if (!novo.pedido_por) novo.pedido_por = autor;
+    if (novo.status === "Em destaque" && !novo.destaque_desde) novo.destaque_desde = hoje();
+    if (novo.status === "Encerrado" && !novo.encerrado_em) novo.encerrado_em = hoje();
+    const r = await sb.from("imoveis").insert(novo);
+    if (r.error) throw r.error;
+    await log(novo.id, autor, "Criou", "Pedido de destaque do imóvel " + novo.codigo);
+    return { id: novo.id };
+  }
+
+  const novo = Object.assign({}, atual, enviados);
+  if (novo.status === "Em destaque" && !novo.destaque_desde) novo.destaque_desde = hoje();
+  if (novo.status === "Encerrado" && !novo.encerrado_em) novo.encerrado_em = hoje();
+  if (novo.status !== "Encerrado") novo.encerrado_em = "";
+  const mudancas = campos.filter(k => (atual[k] || "") !== (novo[k] || "")).map(k => LABELS[k] + ': "' + (atual[k] || "—") + '" → "' + (novo[k] || "—") + '"');
+  if (!mudancas.length) return { id: atual.id };
+  const patch = {};
+  campos.forEach(k => { if ((atual[k] || "") !== (novo[k] || "")) patch[k] = novo[k] || ""; });
+  patch.atualizado_em = agora(); patch.atualizado_por = autor;
+  const r = await sb.from("imoveis").update(patch).eq("id", atual.id);
+  if (r.error) throw r.error;
+  await log(atual.id, autor, "Editou", mudancas.join(" | "));
+  return { id: atual.id };
+}
+
+async function setExcluido(id, val, autor) {
+  const r = await sb.from("imoveis").update({ excluido: val }).eq("id", id).select("id");
+  if (r.error) throw r.error;
+  if (!r.data || !r.data.length) throw new Error("Imóvel não encontrado");
+  await log(id, autor, val ? "Moveu para a lixeira" : "Restaurou da lixeira", "");
+  return { id };
+}
+
+async function comentarImovel(id, texto, autor, tipo) {
+  texto = String(texto || "").trim().slice(0, 2000);
+  tipo = TIPOS_MSG.indexOf(String(tipo || "")) >= 0 ? String(tipo || "") : "";
+  if (!texto && !tipo) throw new Error("Mensagem vazia");
+  const pendente = autor === "Advanced" ? "imobiliaria" : "trafego";
+  const [a, b] = await Promise.all([
+    sb.from("comentarios").insert({ id: novoId(), imovel_id: id, autor, texto, criado_em: agora(), tipo }),
+    sb.from("imoveis").update({ conversa_pendente: pendente }).eq("id", id).select("id")
+  ]);
+  if (a.error) throw a.error;
+  if (b.error) throw b.error;
+  if (!b.data || !b.data.length) throw new Error("Imóvel não encontrado");
+  return { id };
+}
+
+async function marcarVistoImovel(id, lado, autor) {
+  const r = await sb.from("imoveis").select("conversa_pendente").eq("id", id).maybeSingle();
+  if (r.error) throw r.error;
+  if (!r.data) throw new Error("Imóvel não encontrado");
+  if (r.data.conversa_pendente && r.data.conversa_pendente === String(lado)) {
+    const [a, b] = await Promise.all([
+      sb.from("imoveis").update({ conversa_pendente: "" }).eq("id", id),
+      sb.from("comentarios").insert({ id: novoId(), imovel_id: id, autor, texto: "", criado_em: agora(), tipo: "visto" })
+    ]);
+    if (a.error) throw a.error;
+    if (b.error) throw b.error;
+  }
+  return { id };
+}
+
 async function enviar(body) {
-  body.autor = body.autor || quem() || "";
-  body.k = getK();
-  const r = await fetch(api(), { method: "POST", body: JSON.stringify(body) });
-  const j = await r.json();
-  if (!j.ok) { if (erroAcesso(j.erro)) { acessoNegado(j.erro); throw new Error("Faça login de novo"); } throw new Error(j.erro); }
-  if (j.dados) pronto = { d: Object.assign({ ok: true }, DB, j.dados), t: Date.now() };
-  return j;
+  const autor = String(body.autor || quem() || "—").slice(0, 40);
+  try {
+    await garantirSessao();
+    if (body.action === "salvar") return await salvarImovel(body.item || {}, autor);
+    if (body.action === "excluir") return await setExcluido(body.id, "1", autor);
+    if (body.action === "restaurar") return await setExcluido(body.id, "", autor);
+    if (body.action === "comentar") return await comentarImovel(body.id, body.texto, autor, body.tipo);
+    if (body.action === "visto") return await marcarVistoImovel(body.id, body.lado, autor);
+    throw new Error("Ação inválida");
+  } catch (e) {
+    if (falhaDeSessao(e)) throw new Error("Faça login de novo");
+    throw new Error((e && e.message) || String(e));
+  }
 }
 
 /* ---------- abas + tabela ---------- */
