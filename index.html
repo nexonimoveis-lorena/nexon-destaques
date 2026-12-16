@@ -321,7 +321,7 @@ const VAZIO = {
   pausado: "Nenhum imóvel pausado.",
   encerrado: "Nenhum imóvel encerrado."
 };
-const PEDIDOS = { valor: "💰 Baixou o valor", excluir: "⏸ Pausar", fotos: "📷 Atualizar fotos", outro: "✏️ Outra alteração" };
+const PEDIDOS = { valor: "💰 Baixou o valor", excluir: "⏸ Pausar", fotos: "📷 Atualizar fotos", encerrar: "⛔ Encerrar anúncio", outro: "✏️ Outra alteração" };
 // WhatsApp para o botão "Avisar no WhatsApp" (só números, com 55 e DDD). Vazio = o WhatsApp deixa escolher o contato.
 const WHATS = { trafego: "", imobiliaria: "5512996836634" };
 const SITE_URL = "https://destaques.nexonimoveiscontrole.com.br/";
@@ -460,7 +460,7 @@ async function sair() { setK(""); try { await sb.auth.signOut(); } catch (e) {} 
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
 const TZ = "America/Sao_Paulo";
 const LABELS = { codigo: "Código", link: "Link", tipo: "Tipo", status: "Status", pedido_por: "Pedido por", pedido_em: "Pedido em", destaque_desde: "Destaque desde", encerrado_em: "Encerrado em", verba: "Valor esperado", valor_gasto: "Valor gasto", leads: "Leads", cliques: "Cliques", custo_lead: "Custo por lead", obs: "Observações", motivo_encerramento: "Motivo do encerramento", material: "Material" };
-const TIPOS_MSG = ["", "valor", "excluir", "fotos", "outro", "feito"];
+const TIPOS_MSG = ["", "valor", "excluir", "fotos", "encerrar", "outro", "feito"];
 const fmt = (o) => new Intl.DateTimeFormat("sv-SE", Object.assign({ timeZone: TZ }, o)).format(new Date());
 const agora = () => fmt({ year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).replace("T", " ");
 const novoId = () => (crypto.randomUUID ? crypto.randomUUID() : "id" + Date.now() + Math.random().toString(16).slice(2));
